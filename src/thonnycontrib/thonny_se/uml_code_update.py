@@ -5,6 +5,7 @@
 """Plan small source edits for one Python class, keeping surrounding text intact."""
 from .i18n import tr
 import ast
+import copy
 from functools import cached_property
 from bisect import bisect_left, bisect_right
 from itertools import islice
@@ -17,7 +18,8 @@ from .uml_python_semantics import generated_header, abstract_method, abstract_de
 from .uml_codegen import attribute_code, class_header, constructor_lines, header_data, instance_attribute_code, method_body, method_code
 from .uml_import import ParsedSource, _classes, constructor_receiver, instance_assignments, linked_class_node, parse_linked_class, parse_tree
 from .uml_methods import attribute_draft, member_text, visible_methods, is_constructor
-from .uml_source import SECTIONS, _fingerprint
+from .uml_source import SECTIONS, _fingerprint, matches_baseline
+from .uml_member_compare import member_name, equivalent, expression
 
 
 UPDATE_CODE_LABEL = tr('Update code from class')
@@ -38,6 +40,7 @@ class Change:
     old_name: str = ""
     new_name: str = ""
     removed_node: ast.AST | None = None
+    extra_patches: tuple = ()
 
     @property
     def selectable(self):
@@ -45,6 +48,8 @@ class Change:
 
 
 def changes_code(change, text):
+    if any(text[start:end] != replacement for start,end,replacement in change.extra_patches):
+        return True
     if change.group == 'same':
         return False
     if change.addition:
@@ -107,6 +112,7 @@ class CodeUpdate:
             validate_abstract_class(card, abstract_contracts(siblings)[card['id']][1])
         self.header = self._class_change()
         self.changes = self._member_changes()
+        self.dependency_groups = self._dependent_changes()
 
     def _offset(self, position):
         line, column = position
@@ -194,7 +200,10 @@ class CodeUpdate:
                 try:
                     renderer = attribute_code if kind == "attribute" else method_code
                     name, desired = renderer(row)
-                    old_name = previous["name"] if previous and previous["name"] in existing else name
+                    previous_name = previous['name'] if previous else name
+                    if previous and previous_name not in existing:
+                        previous_name = member_name({**row[kind], 'name':previous_name})
+                    old_name = previous_name if previous and previous_name in existing else name
                     found = existing.get(old_name, [])
                     consumed.add(old_name)
                     if name in desired_names:
@@ -246,16 +255,23 @@ class CodeUpdate:
                     change.note = tr('This entry has since been removed from Python.')
             return change
         targets = locations[section][old_name]
-        same = all(renderer(remote)[1] == desired for remote in found)
+        same = all(equivalent(row,remote) for remote in found)
         if kind == 'method':
             same = same and all(remote.get('abstract',False) == abstract_method(self.card,row) for remote in found)
+            if 'accessor' in row:
+                aid = row['accessor']['attribute']
+                previous_attribute = next((a for a in self.card['source']['baseline']['attributes'] if a['id'] == aid), None)
+                attribute = next(a['attribute'] for a in self.card['attributes'] if a['id'] == aid)
+                if previous_attribute and member_name({**attribute,'name':previous_attribute['name']}) != member_name(attribute):
+                    same = same and all([ast.dump(s) for s in node.body] == [ast.dump(s) for s in ast.parse(method_body(self.card,row)).body] for node in targets)
+
         if kind == "attribute" and len(targets) == 1 and isinstance(targets[0][1], ast.Attribute):
             data = attribute_draft(row)
             node, _ = targets[0]
             if data["default"] and node.value is not None:
                 proposed = ast.parse(desired).body[0]
                 previous_data = found[0]["attribute"]
-                same = (name == old_name and data["type"] == previous_data["type"]
+                same = (name == old_name and expression(data["type"]) == expression(previous_data["type"])
                         and ast.unparse(node.value) == ast.unparse(proposed.value))
         if same:
             return Change("same", member_text(row, self.card["name"]))
@@ -271,14 +287,17 @@ class CodeUpdate:
         try:
             if kind == "method":
                 if "accessor" in row:
-                    expected = ast.parse(method_body(self.card, row)).body
+                    expected = self._previous_accessor_body(row, found[0])
                     actual = targets[0].body
-                    if [ast.dump(item) for item in actual] != [ast.dump(item) for item in expected]:
+                    if expected is None or [ast.dump(item) for item in actual] != [ast.dump(item) for item in expected]:
                         raise ValueError(tr('The accessor has a different method body. Please adjust it directly in Python.'))
+                    desired_body = ast.parse(method_body(self.card, row)).body
+                    if [ast.dump(item) for item in actual] != [ast.dump(item) for item in desired_body]:
+                        change.extra_patches = ((self._start(actual[0]), self._end(actual[-1]), method_body(self.card, row)),)
                 change.patch, change.before, change.after = self._method_patch(targets[0], row)
             else:
                 change.patch, change.before, change.after = self._attribute_patch(*targets[0], row, name, desired)
-            changed_in_python = previous is None or previous["digest"] != _fingerprint(found[0])
+            changed_in_python = previous is None or not matches_baseline(found[0], previous["digest"])
             change.selected = not changed_in_python and old_name == name
             if changed_in_python:
                 change.note = tr('The Python version was changed independently or has not been synchronized yet.')
@@ -287,6 +306,55 @@ class CodeUpdate:
         except (ValueError, SyntaxError) as exc:
             change.note = str(exc)
         return change
+
+    def _previous_accessor_body(self, row, incoming):
+        aid = row['accessor']['attribute']
+        previous = next((a for a in self.card['source']['baseline']['attributes'] if a['id'] == aid), None)
+        if previous is None:
+            return None
+        card = copy.deepcopy(self.card)
+        attribute = next(a for a in card['attributes'] if a['id'] == aid)
+        attribute['attribute']['name'] = previous['name']
+        old_row = copy.deepcopy(row)
+        old_row['method']['parameters'] = incoming['method']['parameters']
+        return ast.parse(method_body(card, old_row)).body
+
+    def _dependent_changes(self):
+        """Keep managed attribute/accessor edits inseparable without persisting metadata."""
+        groups = []
+        locations = self._locations()
+        for attribute in self.card['attributes']:
+            aid = attribute['id']
+            ids = {aid, *(m['id'] for m in self.card['methods'] if m.get('accessor', {}).get('attribute') == aid)}
+            changes = [c for c in self.changes if c.row_id in ids and c.group != 'same']
+            if len(changes) < 2:
+                continue
+            blocked = next((c for c in changes if not c.selectable), None)
+            if blocked is not None:
+                note = blocked.note
+                for c in changes:
+                    c.patch, c.addition, c.extra_patches = None, '', ()
+                    c.note = note
+            groups.append(changes)
+        # Deleted managed rows no longer carry their accessor links in the card.
+        # A direct getter/setter scheduled for deletion still exposes its dependency.
+        for attribute in [c for c in self.changes if c.section == 'attributes' and c.group == 'delete']:
+            methods = []
+            for change in self.changes:
+                if change.section != 'methods' or change.group != 'delete':continue
+                nodes = locations['methods'][change.old_name]
+                if len(nodes) == 1 and len(nodes[0].body) == 1:
+                    refs = [n for n in ast.walk(nodes[0].body[0]) if isinstance(n,ast.Attribute)]
+                    if len(refs) == 1 and refs[0].attr == attribute.old_name:
+                        methods.append(change)
+            if methods:groups.append([attribute,*methods])
+        return groups
+
+    def validate_selection(self, selected):
+        for group in self.dependency_groups:
+            if any(any(c is item for item in selected) for c in group):
+                if not all(c.selectable and any(c is item for item in selected) for c in group):
+                    raise ValueError(tr('Select the attribute and its related accessor changes together.'))
 
     def _other_class_binding(self, name):
         pending = list(self.node.body)
@@ -388,6 +456,8 @@ class CodeUpdate:
                                    if row["id"] in live_ids)
             if any(start <= self._start(assignment) < end
                    for attribute in live_attributes for assignment, _ in attributes[attribute]):
+                if name == '__init__' and self._forwarding_initializer(change, node):
+                    return change
                 change.note = tr('The method assigns attributes that will remain on the card.')
                 return change
             change.note = tr('The method and its implementation will be removed.')
@@ -412,6 +482,39 @@ class CodeUpdate:
         change.removed_node = node
         return change
 
+    def _forwarding_initializer(self, change, node):
+        """Remove an explicit generated signature, retaining its initializer body.
+
+        Only straight-line generated assignments and a trivial super call qualify.
+        Parameter-dependent or custom code remains protected.
+        """
+        if not self.node.bases or node.decorator_list or constructor_receiver(node) != 'self':return False
+        args = node.args
+        parameter_names = {a.arg for a in [*args.posonlyargs,*args.args,*args.kwonlyargs] if a.arg != 'self'}
+        parameter_names.update(a.arg for a in (args.vararg,args.kwarg) if a is not None)
+        super_call = None
+        generated = {r['attribute']['name']:ast.parse(instance_attribute_code(r)[1]).body[0] for r in self.incoming['attributes']}
+        for stmt in node.body:
+            if isinstance(stmt,ast.Pass):continue
+            if isinstance(stmt,ast.Expr) and isinstance(stmt.value,ast.Call):
+                call = stmt.value
+                if ast.dump(call) != ast.dump(ast.parse('super().__init__()').body[0].value):return False
+                if super_call is not None:return False
+                super_call = call
+                continue
+            target = stmt.target if isinstance(stmt,ast.AnnAssign) else stmt.targets[0] if isinstance(stmt,ast.Assign) and len(stmt.targets)==1 else None
+            if not isinstance(target,ast.Attribute) or not isinstance(target.value,ast.Name) or target.value.id != 'self':return False
+            if target.attr not in generated or ast.dump(stmt) != ast.dump(generated[target.attr]):return False
+            if any(isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load) and n.id in parameter_names for n in ast.walk(stmt)):return False
+        if super_call is None:return False
+        start,end,_ = self._header_span(node)
+        declaration = 'def __init__(self, *args, **kwargs):'
+        change.group, change.after = 'update', '__init__(*args, **kwargs)'
+        change.patch = (start,end,declaration)
+        change.extra_patches = ((self._start(super_call),self._end(super_call),'super().__init__(*args, **kwargs)'),)
+        change.note = tr('Keep attribute initialization and forward constructor arguments to the base class.')
+        return True
+
     def _suite_indent(self, node):
         first = node.body[0]
         if first.lineno == node.lineno:
@@ -433,6 +536,7 @@ class CodeUpdate:
                      for item in additions for line in item.split("\n"))
 
     def apply(self, selected):
+        self.validate_selection(selected)
         deletions = [change.patch for change in selected if change.group == "delete" and change.patch]
         patches = [
             change.patch for change in selected if change.patch is not None
@@ -441,6 +545,7 @@ class CodeUpdate:
                 for outer in deletions
             ))
         ]
+        patches.extend(patch for change in selected for patch in change.extra_patches)
         attributes = [change.addition for change in selected if change.addition and change.section == "attributes"]
         additions = [change.addition for change in selected if change.addition and change.section != "attributes"]
         insertions = {}

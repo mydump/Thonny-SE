@@ -1,3 +1,31 @@
+# Thonny SE 1.2.1
+
+## Bug fixes
+
+- UML diagrams and Python code compare consistently after code generation and source assignment. Equivalent type annotations, default values and private names no longer cause false conflicts or repeated changes.
+- Renaming an attribute updates its managed getters and setters together. Incomplete changes are blocked, and method bodies you have changed yourself remain protected.
+- Changes to constructors and inheritance are reconciled consistently. Required attribute initialisation in the subclass is retained; user-written constructor code remains protected.
+- Incompatible constructor calls are detected before transfer or execution. The run preview and execution use the same change plan.
+- Assigning a Python source file to one class leaves the source links and comparison data of other classes unchanged.
+- Importing an updated Python file into an existing UML diagram adds only new classes. Classes already linked to that file are not duplicated. Same-named classes from different files remain available separately.
+- Constructors appear before other methods after Python import and reconciliation, as they do when edited in the class editor.
+
+---
+
+# Thonny SE 1.2.1
+
+## Fehlerbehebungen
+
+- UML-Diagramm und Python-Code werden nach Codeerzeugung und Quellenzuordnung konsistent verglichen. Gleichwertige Typangaben, Standardwerte und private Namen führen nicht mehr zu Scheinkonflikten oder erneut angebotenen Änderungen.
+- Beim Umbenennen eines Attributs werden die zugehörigen verwalteten Getter und Setter gemeinsam angepasst. Unvollständige Änderungen werden gesperrt. Selbst geänderte Methodenrümpfe bleiben geschützt.
+- Änderungen an Konstruktoren und Vererbung werden konsistent abgeglichen. Erforderliche Attributinitialisierungen der Unterklasse bleiben erhalten; selbst geschriebener Konstruktorcode bleibt geschützt.
+- Unpassende Konstruktoraufrufe werden vor der Übernahme oder Ausführung erkannt. Ausführungsvorschau und tatsächliche Ausführung verwenden denselben Änderungsplan.
+- Wird einer einzelnen Klasse eine Python-Quelle zugeordnet, bleiben die Quellen und Vergleichsdaten anderer Klassen unverändert.
+- Beim Import einer ergänzten Python-Datei in ein bestehendes UML-Diagramm kommen nur neue Klassen hinzu. Bereits dieser Datei zugeordnete Klassen werden nicht doppelt angelegt. Gleichnamige Klassen aus anderen Dateien bleiben getrennt verfügbar.
+- Konstruktoren stehen auch nach Python-Import und Rückabgleich vor den übrigen Methoden, wie bereits beim Bearbeiten im Klasseneditor.
+
+---
+
 # Thonny SE 1.2.0
 
 ## Improvements

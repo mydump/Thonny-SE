@@ -10,7 +10,7 @@ from .uml_batch import TO_CODE
 from .uml_codegen import attribute_code, method_code
 from .uml_methods import member_text, is_constructor, constructor_parameters
 from .uml_python_semantics import generated_header
-from .uml_source import _fingerprint
+from .uml_source import _fingerprint, matches_baseline
 
 
 @dataclass
@@ -101,9 +101,9 @@ def _code_rows(entry):
             if not changed:
                 rows.append(ReviewRow(None,section,left,right))
                 continue
-            conflict = ((original is not None and (previous is None or previous['digest'] != _fingerprint(original)))
+            conflict = ((original is not None and (previous is None or not matches_baseline(original, previous['digest'])))
                         or (change.group == 'add' and not change.selected and bool(change.note)))
-            note = tr('Both versions were edited. Check this change before applying it.') if conflict else change.note
+            note = tr('Both versions were edited. Check this change before applying it.') if conflict and change.selectable else change.note
             rows.append(ReviewRow(change,section,left,right,change.group,change.selected,change.selectable,conflict,note))
         for name,row in incoming.items():
             if name in consumed:
@@ -112,7 +112,7 @@ def _code_rows(entry):
             if _hidden(row,section,change is not None):
                 continue
             text = member_text(row,before['name'])
-            rows.append(ReviewRow(change,section,text,'','delete' if change else 'same',
+            rows.append(ReviewRow(change,section,text,change.after if change else '',change.group if change else 'same',
                                   change.selected if change else False,change.selectable if change else False,
                                   note=change.note if change else ''))
     return header,rows

@@ -241,7 +241,16 @@ class BatchUpdateDialog(EditDialog):
         self._sync_sticky()
 
     def _can_apply(self):
-        return self.allow_empty or any(review.selection() for review in self.reviews.values())
+        error = ''
+        if self.batch.direction == TO_CODE:
+            try:
+                for entry in self.batch.entries:
+                    if entry.plan is not None and entry.cid in self.reviews:
+                        entry.plan.validate_selection(self.reviews[entry.cid].selection())
+            except ValueError as exc:
+                error = str(exc)
+        if hasattr(self,'selection_note'):self.selection_note.set(error)
+        return not error and (self.allow_empty or any(review.selection() for review in self.reviews.values()))
 
     def _update_apply(self,*args):
         if hasattr(self,'apply_button'):
@@ -258,6 +267,8 @@ class BatchUpdateDialog(EditDialog):
         actions.columnconfigure(1, weight=1)
         self._action_button(actions, 2, tr('Cancel'), self.cancel, gap=8)
         self.apply_button = self._action_button(actions, 3, tr('OK'), self.ok)
+        self.selection_note = tk.StringVar(self)
+        ttk.Label(actions,textvariable=self.selection_note,wraplength=650,justify='left').grid(row=1,column=0,columnspan=4,sticky='w')
         self.bind('<Return>', self.ok)
         self.bind('<KP_Enter>', self.ok)
         self.bind('<Escape>', self.cancel)

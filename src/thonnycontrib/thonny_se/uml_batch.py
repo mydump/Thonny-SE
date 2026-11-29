@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .i18n import tr
+from .uml_member_compare import header as effective_header, without_implicit_constructor
 from .uml_code_update import CodeSource, CodeUpdate
 from .uml_import import parse_linked_class
 from .uml_model import validate
@@ -96,10 +97,10 @@ def prepare(document, direction, read_source, *, cids=None):
             elif direction == TO_CODE:
                 entry.plan = CodeUpdate(text, card, analysis=analysis)
             else:
-                incoming = analysis.linked(entry.path, source['class'])
+                incoming = without_implicit_constructor(card, analysis.linked(entry.path, source['class']), text)
                 entry.source, entry.plan = plan_update(card, incoming)
                 previous = source.get('header')
-                current = card.get('header')
+                current = effective_header(card)
                 previous_kind = source.get('class_kind', 'class')
                 current_kind = card.get('class_kind', 'class')
                 python_kind = incoming.get('class_kind', 'class')
@@ -156,12 +157,35 @@ def _renamed(identity, renames):
     return identity
 
 
+def validate_constructor_selection(batch, choices):
+    """Do not apply one side of a constructor refactor while its relative is blocked."""
+    selected = {cid for cid,changes in choices.items() if any(
+        c.section == 'methods' and (c.old_name == '__init__' or c.new_name == '__init__')
+        for c in changes)}
+    if not selected:return
+    from .uml_constructor_calls import constructor_relations
+    links = constructor_relations(batch.document)
+    related = set(selected)
+    while True:
+        previous = set(related)
+        for child,parent in links:
+            if {child,parent}.intersection(related):related.update((child,parent))
+        if related == previous:break
+    for entry in batch.entries:
+        if entry.cid not in related or entry.plan is None:continue
+        blocked = next((c for c in entry.plan.changes if c.section == 'methods' and
+                        (c.old_name == '__init__' or c.new_name == '__init__') and not c.selectable and c.group!='same'),None)
+        if blocked is not None:
+            raise ValueError(entry.card['name']+': '+blocked.note)
+
+
 def code_result(batch, choices):
     """Replan selected edits on one evolving text per file, avoiding stale offsets.
 
     No live files are changed here. Standard-library imports are added only once.
     Parent class renames are applied before nested classes and their known links.
     """
+    validate_constructor_selection(batch, choices)
     entries = selected_entries(batch, choices)
     bindings = set()
     for entry in entries:
@@ -201,17 +225,27 @@ def code_result(batch, choices):
         if source is not None and (key := file_key(source['path'])) in renames:
             source['class'] = _renamed(source['class'], renames[key])
     validate(result)
+    from .uml_constructor_calls import validate_constructor_calls
+    affected = {entry.cid for entry in entries if any(
+        change.group == 'header' or change.section == 'methods' and (
+            change.old_name == '__init__' or change.new_name == '__init__')
+        for change in choices[entry.cid])}
+    validate_constructor_calls(result, {**batch.originals, **texts}, affected)
     return texts, result
 
 
-def prepare_relink(document, path, text):
+def prepare_relink(document, path, text, *, cids=None):
     """Match exact class identities in one explicit file, without changing code."""
     snapshot = copy.deepcopy(document)
     batch = Batch(snapshot, FROM_CODE)
     key = file_key(path)
     batch.originals[key], batch.paths[key] = text, path
     analysis = CodeSource(text)
-    for card in snapshot['classes']:
+    for original in snapshot['classes']:
+        if cids is not None and original['id'] not in cids:
+            continue
+        # A proposed link belongs to this entry, not to the untouched document.
+        card = copy.deepcopy(original)
         entry = Entry(card, path=path, key=key)
         batch.entries.append(entry)
         identity = card.get('header', {}).get('name', card['name'])
@@ -225,6 +259,7 @@ def prepare_relink(document, path, text):
                           'baseline': {'attributes': [], 'methods': []}}
         if card.get('class_kind'):
             card['source']['class_kind'] = card['class_kind']
+        incoming = without_implicit_constructor(card, incoming, text)
         entry.source, entry.plan = plan_update(card, incoming, first_link=True)
         current_kind = card.get('class_kind', 'class')
         incoming_kind = incoming.get('class_kind', 'class')

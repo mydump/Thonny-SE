@@ -160,9 +160,7 @@ def relink(editor, *, cids=None):
     before = editor._snapshot()
     try:
         text = read_python_source(path)
-        batch = prepare_relink(editor.document, path, text)
-        if cids is not None:
-            batch.entries = [entry for entry in batch.entries if entry.cid in cids]
+        batch = prepare_relink(editor.document, path, text, cids=cids)
         if not any(not entry.error for entry in batch.entries):
             errors = '\n'.join(entry.error for entry in batch.entries)
             raise ValueError(tr('No diagram classes could be matched in this Python file.')+'\n'+errors)

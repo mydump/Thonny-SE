@@ -287,6 +287,13 @@ class UmlEditor(GraphicalDocument):
             before = self._snapshot()
             card['header'] = generated_header(card)
             attach_source(card, filename, card['header']['name'])
+            # Record the generated source, not its differently spelled model rows.
+            from .uml_import import parse_linked_class
+            from .uml_source import plan_update
+            from .uml_member_compare import without_implicit_constructor
+            generated = Path(filename).read_text(encoding='utf-8')
+            incoming = without_implicit_constructor(card, parse_linked_class(generated, filename, card['header']['name']), generated)
+            card['source'], _ = plan_update(card, incoming, first_link=True)
             self._record(before)
         elif self.source_status.states.get(cid) == 'unsaved':
             target = self.notebook.show_file(source['path'])

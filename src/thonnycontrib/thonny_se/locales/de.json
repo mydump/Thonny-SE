@@ -346,6 +346,7 @@
   "The new name is already used in the Python class.": "Der neue Name ist in der Python-Klasse bereits belegt.",
   "The pointer is not inside a class here.": "An dieser Stelle steht der Mauszeiger in keiner Klasse.",
   "The selected files contain no class definitions.": "Die ausgewählten Dateien enthalten keine Klassendefinitionen.",
+  "No additional class definitions were found in the selected files.": "In den ausgewählten Dateien wurden keine zusätzlichen Klassendefinitionen gefunden.",
   "The selected visibility cannot be represented for {p0!r}.": "Die gewählte Sichtbarkeit lässt sich für {p0!r} nicht abbilden.",
   "The step must not be zero.": "Die Schrittweite darf nicht null sein.",
   "The target file is already open in Thonny.": "Die Zieldatei ist bereits in Thonny geöffnet.",
@@ -536,5 +537,8 @@
   "This object has changed. Please select it again.": "Dieses Objekt hat sich geändert. Bitte wähle es erneut aus.",
   "To instantiate objects, run the diagram first (F5 or click):": "Zum Instanziieren von Objekten zuerst das Diagramm ausführen (F5 oder Klick):",
   "Run the diagram with {F5} or click {run}.": "Das Diagramm mit {F5} ausführen oder auf {run} klicken.",
-  "Right-click for the context menu.": "Rechtsklick für das Kontextmenü."
+  "Right-click for the context menu.": "Rechtsklick für das Kontextmenü.",
+  "Select the attribute and its related accessor changes together.": "Attribut und zugehörige Änderungen der Zugriffsmethoden gemeinsam auswählen.",
+  "Keep attribute initialization and forward constructor arguments to the base class.": "Die Attributinitialisierung bleibt erhalten; die Konstruktorargumente werden an die Basisklasse weitergegeben.",
+  "The constructor call in {child} does not match {parent}. Update both constructors together or adjust the Python code.": "Der Konstruktoraufruf in {child} passt nicht zu {parent}. Beide Konstruktoren gemeinsam abgleichen oder den Python-Code anpassen."
 }

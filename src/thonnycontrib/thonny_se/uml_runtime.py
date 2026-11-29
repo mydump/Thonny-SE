@@ -46,9 +46,8 @@ def module_source(path, text):
                 package=path.name == '__init__.py', root=str(directory))
 
 
-def prepare_execution(document, cid, read_source, *, token, label=None):
+def execution_plan(document, read_source):
     """Return code snapshots and original texts; never mutate document or files."""
-    from .uml_codegen import generate_diagram
     from .uml_relationships import synchronized_inheritance
     from .uml_review import review_rows
     effective = synchronized_inheritance(copy.deepcopy(document))
@@ -74,7 +73,16 @@ def prepare_execution(document, cid, read_source, *, token, label=None):
             raise ValueError(entry.card['name']+': '+(blocked[0].note or tr('Please resolve this change in Python before running.')))
         choices[entry.cid] = wanted
     texts, candidate = code_result(batch, choices)
+    return batch, texts, candidate
+
+
+def prepare_execution(document, cid, read_source, *, token, label=None):
+    """Prepare the same validated plan used by the pre-run review."""
+    from .uml_codegen import generate_diagram
+    batch, texts, candidate = execution_plan(document, read_source)
     all_texts = {**batch.originals, **texts}
+    from .uml_constructor_calls import validate_constructor_calls
+    validate_constructor_calls(candidate, all_texts)
     sources = [module_source(batch.paths[key], text) for key, text in all_texts.items()]
     by_name = {item['name']: item for item in sources}
     if len(by_name) != len(sources):

@@ -199,7 +199,10 @@ def import_python_uml_files(editor):
         return
 
     reserved = {card["name"] for card in editor.document["classes"]}
-    document = _read_uml_paths(paths, UML_FILES_LABEL, editor, reserved_names=reserved)
+    existing = [(card['source']['path'], card['source']['class'])
+                for card in editor.document['classes'] if card.get('source')]
+    document = _read_uml_paths(paths, UML_FILES_LABEL, editor,
+                               reserved_names=reserved, existing_sources=existing)
     if document is not None:
         try:
             editor.add_imported_classes(document["classes"])
@@ -248,17 +251,20 @@ def read_python_source(path):
         raise ValueError(tr('The Python file could not be opened. Check that its folder or network drive is available and try again.')) from exc
 
 
-def _read_uml_paths(paths, label, parent, *, reserved_names=()):
+def _read_uml_paths(paths, label, parent, *, reserved_names=(), existing_sources=()):
     from tkinter import messagebox
     from .uml_import import parse_python_files
 
     try:
-        document = parse_python_files(((path, read_python_source(path)) for path in paths), reserved_names=reserved_names)
+        document = parse_python_files(((path, read_python_source(path)) for path in paths),
+                                      reserved_names=reserved_names, existing_sources=existing_sources)
     except ValueError as exc:
         messagebox.showinfo(label, str(exc), parent=parent)
         return
     if not document["classes"]:
-        messagebox.showinfo(label, tr('The selected files contain no class definitions.'), parent=parent)
+        message = (tr('No additional class definitions were found in the selected files.') if existing_sources
+                   else tr('The selected files contain no class definitions.'))
+        messagebox.showinfo(label, message, parent=parent)
         return
     return document
 

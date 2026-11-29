@@ -10,8 +10,8 @@ from uuid import uuid4
 
 from . import uml_model
 from .uml_codegen import header_data
-from .uml_methods import python_visibility
-from .uml_source import attach_source
+from .uml_methods import python_visibility, is_constructor
+from .uml_source import attach_source, source_identity
 from .uml_python_semantics import imported_names, python_kind, canonical_header, abstract_decorator
 
 
@@ -137,15 +137,21 @@ def _parse_document(source, class_line, *, path=None, qualified_name=None, analy
     return uml_model.validate(document), original_name
 
 
-def parse_python_files(sources, *, reserved_names=()):
-    """Merge (path, source) pairs into one UML document."""
+def parse_python_files(sources, *, reserved_names=(), existing_sources=()):
+    """Merge new file/class identities, retaining distinct same-named classes."""
     cards = []
+    seen = {source_identity(path, name) for path, name in existing_sources}
     for path, source in sources:
         try:
             document = parse_python_classes(source, path=path)
         except (ValueError, RecursionError) as exc:
             raise ValueError(f"{path}\n{exc}") from exc
-        cards.extend((path, card) for card in document["classes"])
+        for card in document["classes"]:
+            identity = source_identity(path, card["source"]["class"])
+            if identity in seen:
+                continue
+            seen.add(identity)
+            cards.append((path, card))
 
     counts = Counter(card["name"] for _, card in cards)
     reserved = set(reserved_names)
@@ -271,3 +277,4 @@ def _read_members(node, card, aliases):
                 row['abstract'] = abstract
             card['methods'].append(row)
     card["attributes"] = [dict(id=uuid4().hex, attribute=data) for data in attributes.values()]
+    card["methods"].sort(key=lambda row: not is_constructor(row))

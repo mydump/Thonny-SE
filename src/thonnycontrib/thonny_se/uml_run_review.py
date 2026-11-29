@@ -8,7 +8,7 @@ from tkinter import font, ttk
 
 from .dialogs import EditDialog
 from .i18n import tr
-from .uml_batch import TO_CODE, file_key, prepare
+from .uml_batch import TO_CODE, file_key
 from .uml_code_update import changes_code
 from .uml_runtime import prepare_execution
 
@@ -45,9 +45,10 @@ def checked_document(document, reader, choose, reconcile):
                                      if not card.get('source') or file_key(card['source']['path']) not in missing]
     def snapshot(path):
         return texts[file_key(path)]
-    linked = {card['id'] for card in [*current['classes'], *current.get('removed_classes', [])] if card.get('source')}
-    from .uml_relationships import synchronized_inheritance
-    batch = prepare(synchronized_inheritance(current), TO_CODE, snapshot, cids=linked)
+    from .uml_runtime import execution_plan
+    batch, planned_texts, candidate = execution_plan(current, snapshot)
+    from .uml_constructor_calls import validate_constructor_calls
+    validate_constructor_calls(candidate, {**batch.originals, **planned_texts})
     differences = OrderedDict()
     for entry in batch.entries:
         if entry.error:
