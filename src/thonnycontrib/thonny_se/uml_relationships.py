@@ -400,20 +400,35 @@ def synchronized_inheritance(document, relationships=None):
     return validate(candidate)
 
 
-def renamed_class(document, cid, name):
-    """Rename local Python identities and their bases; linked source names stay explicit."""
+def renamed_class(document, cid, name, *, detach_source=False):
+    """Rename a class and references to its local Python identity."""
     import copy
     from .uml_codegen import class_header, header_data
-    from .uml_model import class_name
+    from .uml_model import class_name, validate
+    from .uml_type_validation import renamed_type_annotation
     candidate = copy.deepcopy(document)
     card = next(card for card in candidate['classes'] if card['id'] == cid)
+    old_name = card['name']
     card['name'] = class_name(name)
+    if detach_source:
+        card.pop('source', None)
     if not card['name'].isidentifier():
         return candidate
     references = class_references(document['classes'])
+    type_aliases = {alias for alias, target in references.items() if target == cid and alias.isidentifier()}
+    rename_types = old_name != card['name'] and 'source' not in card and bool(type_aliases)
     if 'header' in card:
         card['header']['name'] = card['name']
     for child in candidate['classes']:
+        if rename_types:
+            for row in child['attributes']:
+                attribute = row['attribute']
+                attribute['type'] = renamed_type_annotation(attribute['type'], type_aliases, card['name'])
+            for row in child['methods']:
+                method = row['method']
+                method['return_type'] = renamed_type_annotation(method['return_type'], type_aliases, card['name'])
+                for param in method['parameters']:
+                    param['type'] = renamed_type_annotation(param['type'], type_aliases, card['name'])
         header = child.get('header')
         if not header:
             continue
@@ -421,13 +436,19 @@ def renamed_class(document, cid, name):
         changed = False
         for index,base in enumerate(node.bases):
             expression = base.value if isinstance(base,ast.Subscript) else base
+            if rename_types and isinstance(base, ast.Subscript):
+                annotation = ast.unparse(base)
+                renamed = renamed_type_annotation(annotation, type_aliases, card['name'])
+                if renamed != annotation:
+                    node.bases[index] = ast.parse(renamed, mode='eval').body
+                    changed = True
             if references.get(ast.unparse(expression)) == cid:
                 replacement = ast.Name(id=card['name'],ctx=ast.Load())
                 if isinstance(base,ast.Subscript):
-                    base.value = replacement
+                    node.bases[index].value = replacement
                 else:
                     node.bases[index] = replacement
                 changed = True
         if changed:
             child['header'] = header_data(node)
-    return candidate
+    return validate(candidate) if rename_types else candidate

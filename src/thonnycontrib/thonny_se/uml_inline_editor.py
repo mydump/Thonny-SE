@@ -668,6 +668,12 @@ class InlineMemberEditor(tk.Frame):
                 ('__init__' if is_constructor(r) else draft_from_row(r)[0]['name']) == value['name']
                 for r in self.editor.card(self.cid)['methods']):
             raise ValueError(tr('The class member {p0!r} occurs more than once.').format(p0=value['name']))
+        if self.section == "attributes":
+            name = display_member_name(value["name"], value["visibility"])
+            for existing in self.editor.card(self.cid)["attributes"]:
+                attribute = existing["attribute"]
+                if existing["id"] != row_id and display_member_name(attribute["name"], attribute["visibility"]) == name:
+                    raise ValueError(tr('The class member {p0!r} occurs more than once.').format(p0=name))
         candidate = copy.deepcopy(self.editor.document)
         card = next(c for c in candidate["classes"] if c["id"]==self.cid)
         key = "attribute" if self.section=="attributes" else "method"

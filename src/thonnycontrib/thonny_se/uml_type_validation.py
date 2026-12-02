@@ -168,6 +168,57 @@ class TypeContext:
         return False
 
 
+def renamed_type_annotation(text, names, replacement):
+    """Rewrite references to a local class in a Python type expression."""
+    if not text or ("\\" not in text and not any(name in text for name in names)):
+        return text
+
+    class RenameType(ast.NodeTransformer):
+        def generic_visit(self, node):
+            # Values and expressions outside the type grammar are opaque.
+            return node
+
+        def visit_Name(self, node):
+            return ast.Name(id=replacement, ctx=node.ctx) if node.id in names else node
+
+        def visit_Constant(self, node):
+            if isinstance(node.value, str):
+                node.value = renamed_type_annotation(node.value, names, replacement)
+            return node
+
+        def visit_BinOp(self, node):
+            if isinstance(node.op, ast.BitOr):
+                node.left = self.visit(node.left)
+                node.right = self.visit(node.right)
+            return node
+
+        def visit_List(self, node):
+            node.elts = [self.visit(item) for item in node.elts]
+            return node
+
+        visit_Tuple = visit_List
+
+        def visit_Subscript(self, node):
+            generic = ast.unparse(node.value)
+            if generic in ("Literal", "typing.Literal", "typing_extensions.Literal"):
+                return node
+            if generic in ("Annotated", "typing.Annotated", "typing_extensions.Annotated"):
+                if isinstance(node.slice, ast.Tuple) and node.slice.elts:
+                    node.slice.elts[0] = self.visit(node.slice.elts[0])
+                return node
+            node.value = self.visit(node.value)
+            node.slice = self.visit(node.slice)
+            return node
+
+    try:
+        tree = ast.parse(text.strip(), mode="eval").body
+        before = ast.dump(tree)
+        updated = RenameType().visit(tree)
+        return ast.unparse(updated) if ast.dump(updated) != before else text
+    except (SyntaxError, ValueError, RecursionError):
+        return text
+
+
 def member_type_fields(value, section):
     if section == 'attributes':
         return [('type', value['type'])]

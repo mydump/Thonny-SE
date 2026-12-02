@@ -59,8 +59,7 @@ def insert_packet(document, packet, position=None):
             suffix += 1
         if name != old_name:
             from .uml_relationships import renamed_class
-            packet = renamed_class(packet,card['id'],name)
-            next(c for c in packet['classes'] if c['id']==card['id']).pop('source',None)
+            packet = renamed_class(packet, card['id'], name, detach_source=True)
         names.add(name)
     x,y = position if position is not None else (original['x']+32,original['y']+32)
     dx,dy = x-original['x'],y-original['y']
