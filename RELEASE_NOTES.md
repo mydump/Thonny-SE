@@ -1,3 +1,27 @@
+# Thonny SE 1.2.2
+
+## Bug fixes
+
+Bug fixes in the UML class editor:
+
+- Duplicate attribute names: Creating or renaming an attribute reliably detects duplicate names within a class. Existing files containing duplicates remain readable and can be corrected.
+- Renaming classes: Related type annotations in attributes, parameters and return types are updated correctly, including within lists and other compound type annotations.
+- Copying related classes: When several classes are copied together, relationships and internal type references remain consistent, including when the original classes are linked to Python files.
+
+---
+
+# Thonny SE 1.2.2
+
+## Fehlerbehebungen
+
+Fehlerbehebungen im UML-Klasseneditor:
+
+- Doppelte Attributnamen: Beim Anlegen oder Umbenennen werden doppelte Attributnamen innerhalb einer Klasse zuverlässig abgefangen. Vorhandene Dateien mit Duplikaten bleiben lesbar und können korrigiert werden.
+- Klassen umbenennen: Zugehörige Typangaben in Attributen, Parametern und Rückgabetypen werden korrekt aktualisiert, auch innerhalb von Listen und anderen zusammengesetzten Typangaben.
+- Zusammengehörige Klassen kopieren: Beim gemeinsamen Kopieren mehrerer Klassen bleiben Beziehungen und interne Typverweise konsistent – auch wenn die ursprünglichen Klassen mit Python-Dateien verknüpft sind.
+
+---
+
 # Thonny SE 1.2.1
 
 ## Bug fixes
