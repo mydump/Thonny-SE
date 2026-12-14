@@ -31,7 +31,7 @@ from .uml_edit_panel import DELETE_FILL, PANEL_INSET, PANEL_SURROUND, edit_panel
 from .uml_gesture_icons import direction_arrow
 from .uml_geometry import GRID_ORIGIN, GRID_STEP, curved_points, dragged_bend, magnet
 from .uml_relationship_layout import place_label
-from .uml_relationships import association_arrow, association_points, card_edge_toward, endpoint_symbol, multiplicity_position, self_relationship_points
+from .uml_relationships import association_arrow, association_points, card_edge_toward, endpoint_symbol, multiplicity_position, plain_endpoint_join, self_relationship_points
 
 
 ADD_LABELS = {"attributes": tr('+ Add attribute'), "methods": tr('+ Add method')}
@@ -802,6 +802,16 @@ class UmlCanvas(ttk.Frame):
         kind = relation["kind"]
         symbol_end = "end" if kind in ("inheritance", "realization") else "start" if kind != "association" else None
         for key, first, next_point in (("start", points[0], points[1]), ("end", points[-1], points[-2])):
+            if key != symbol_end and relation["direction"] not in (key, "both"):
+                # A filled strip joins the plain line to the border centreline.
+                # It does not depend on opaque card backgrounds in exports.
+                stroke = max(1, int(2*self.diagram_scale+.5))
+                if selected:
+                    stroke += 2/self.zoom
+                shape = plain_endpoint_join(self.cards[relation[key]], first, next_point, stroke)
+                if shape:
+                    canvas.create_polygon(*shape, fill=color, outline="", width=0,
+                                          tags=(*tags, "relationship-line", "relationship-join"))
             if key == symbol_end:
                 shape = endpoint_symbol(kind, first, next_point, scale=context_for(self).state.ui_scale)
                 if shape:

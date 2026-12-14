@@ -38,6 +38,36 @@ def card_edge_toward(bounds, point):
     return x+dx*factor, y+dy*factor
 
 
+def plain_endpoint_join(bounds, endpoint, next_point, width):
+    """Bridge a butt-ended stroke to the outline centre, without entering the fill.
+
+    Cut the two sides of the stroke against the attachment face rather than
+    extending a diagonal butt cap, which could protrude through a thin border.
+    """
+    x, y = endpoint
+    dx, dy = next_point[0]-x, next_point[1]-y
+    length = math.hypot(dx, dy)
+    if not length:
+        return ()
+    ux, uy = dx/length, dy/length
+    faces = ((abs(x-bounds[0]), 0, bounds[0]),
+             (abs(x-bounds[2]), 0, bounds[2]),
+             (abs(y-bounds[1]), 1, bounds[1]),
+             (abs(y-bounds[3]), 1, bounds[3]))
+    _, axis, edge = min(faces)
+    normal = (ux, uy)[axis]
+    if abs(normal) < 1e-9:
+        return ()
+    half = width/2
+    sides = ((x-uy*half, y+ux*half), (x+uy*half, y-ux*half))
+    cuts = [(edge-point[axis])/normal for point in sides]
+    # Start on a full cross section outside the frame, overlapping the line.
+    outside = max(0, *cuts)
+    outer = [(px+ux*outside, py+uy*outside) for px, py in sides]
+    inner = [(px+ux*t, py+uy*t) for (px, py), t in zip(sides, cuts)]
+    return tuple(v for point in (outer[0], outer[1], inner[1], inner[0]) for v in point)
+
+
 def self_relationship_points(bounds, lane=0, bend=0):
     """A loop with distinct upper/lower ports, entirely outside its own card."""
     left, top, right, bottom = bounds
