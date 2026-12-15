@@ -87,7 +87,7 @@ class RowGrip(tk.Canvas):
         step = row.diagram.row_height * row.diagram.zoom
         distance = int(abs(dy)/step + .5) * (-1 if dy < 0 else 1)
         target = ids[min(len(ids)-1, max(0, index+distance))]
-        self.preview_row = target if target != row.row_id else None
+        self.preview_row = target
         row.diagram._position_member()
         return "break"
 

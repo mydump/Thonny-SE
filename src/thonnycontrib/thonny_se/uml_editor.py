@@ -103,7 +103,7 @@ class UmlEditor(GraphicalDocument):
 
     def cut_class(self):
         if self.copy_class():
-            self.delete_class()
+            self.delete_class(remove_comments=True)
 
     def _clipboard_insertion(self,position=None):
         from .uml_clipboard import PREFIX, insert_packet
@@ -583,7 +583,7 @@ class UmlEditor(GraphicalDocument):
         self.selection = None
         self._record(before)
 
-    def delete_class(self):
+    def delete_class(self, *, remove_comments=False):
         if self.diagram.finish_edit() and self.selection:
             selected = self.selected_class_ids()
             if not selected:return
@@ -596,8 +596,13 @@ class UmlEditor(GraphicalDocument):
                 if deleted['id'] in selected and 'source' in deleted:
                     self.document.setdefault('removed_classes',[]).append(copy.deepcopy(deleted))
             self.document['classes'] = [c for c in self.document['classes'] if c['id'] not in selected]
-            for note in self.document['comments']:
-                if note['target'] in selected:note['target']=None
+            if remove_comments:
+                # Cut transfers these notes in the clipboard packet as well.
+                self.document['comments'] = [note for note in self.document['comments']
+                                             if note['target'] not in selected]
+            else:
+                for note in self.document['comments']:
+                    if note['target'] in selected:note['target']=None
             self._multi_selection = set()
             self.selection = None
             self._record(before)

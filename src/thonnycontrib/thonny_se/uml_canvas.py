@@ -7,9 +7,9 @@ from .scrolling import ScrollArea
 from .zooming import capture_anchor, restore_anchor, event_position
 from .display_context import context_for
 from .visual_metrics import Typography, preserve_scroll
-from .ui_style import DARK_CANVAS, DARK_DIAGRAM_COLORS, UML_SECTION_FILLS, UML_SECTION_INKS
+from .ui_style import DARK_CANVAS, DARK_DIAGRAM_COLORS, UML_SECTION_FILLS
 from .ui_style import DARK_MONOCHROME_CANVAS, DARK_MONOCHROME_CONTROLS, DARK_MONOCHROME_INK, DARK_MONOCHROME_SURFACE
-from .graphics import clear_shapes, rounded, clear_icon_images, icon
+from .graphics import clear_shapes, rounded, clear_icon_images
 from .i18n import tr
 from collections import defaultdict
 from math import hypot, floor
@@ -30,8 +30,8 @@ from .uml_inline_editor import DeleteMemberPanel, InlineMemberEditor
 from .uml_edit_panel import DELETE_FILL, PANEL_INSET, PANEL_SURROUND, edit_panel, header_picker, panel_badge
 from .uml_gesture_icons import direction_arrow
 from .uml_geometry import GRID_ORIGIN, GRID_STEP, curved_points, dragged_bend, magnet
-from .uml_relationship_layout import place_label
-from .uml_relationships import association_arrow, association_points, card_edge_toward, endpoint_symbol, multiplicity_position, plain_endpoint_join, self_relationship_points
+from .uml_relationship_layout import place_label, name_span, name_label_anchor, end_label_anchor
+from .uml_relationships import association_arrow, association_points, card_edge_toward, endpoint_symbol, plain_endpoint_join, self_relationship_points
 
 
 ADD_LABELS = {"attributes": tr('+ Add attribute'), "methods": tr('+ Add method')}
@@ -66,6 +66,7 @@ class UmlCanvas(ttk.Frame):
         self.monochrome = False
         self._dark_monochrome = False
         self.member_selection = None
+        self.member_drag = None
         self.name_regions = {}
         self.on_zoom = None
         self.canvas = tk.Canvas(self, background="white", highlightthickness=0)
@@ -341,6 +342,8 @@ class UmlCanvas(ttk.Frame):
     def _draw_grid(self):
         canvas = self.canvas
         canvas.delete('uml-grid')
+        from .debug import draw_coordinates
+        draw_coordinates(self)
         if self.exporting or self.grid_mode == 'none':
             return
         left,top=canvas.canvasx(0),canvas.canvasy(0)
@@ -410,6 +413,17 @@ class UmlCanvas(ttk.Frame):
                      for section, rows in (("attributes", card["attributes"]), ("methods", methods))
                      for row in rows))
 
+    def _section_rows(self, rows):
+        # A blank model row and its add-control are separate editor spaces.
+        return max(1, len(rows)) + (0 if self.exporting else 1)
+
+    def _card_geometry(self, card, methods):
+        """Canonical card dimensions shared by drawing and export preparation."""
+        details = list(self._header_details(card))
+        heading = self.row_height + len(details)*self.normal.metrics("linespace")
+        rows = self._section_rows(card["attributes"]) + self._section_rows(methods)
+        return self._card_width(card, methods), heading, heading+self.row_height*rows, details
+
     def arrange_cards(self, cards=None, *, y=24):
         if cards is None:
             cards = self.editor.document["classes"]
@@ -419,9 +433,7 @@ class UmlCanvas(ttk.Frame):
             left.update(x=24, y=y)
             if len(row) == 2:
                 row[1].update(x=48 + self._card_width(left, self._methods(left)), y=y)
-            rows = max(self.row_height * (1 + max(1,len(card["attributes"])) + max(1,len(self._methods(card))))
-                       + sum(1 for _ in self._header_details(card))*self.normal.metrics("linespace")
-                       for card in row)
+            rows = max(self._card_geometry(card, self._methods(card))[2] for card in row)
             y += rows + 24
 
     def _color(self, color):
@@ -437,6 +449,7 @@ class UmlCanvas(ttk.Frame):
         canvas = self.canvas
         clear_shapes(canvas, "add-control")
         canvas.delete("drawing")
+        canvas.delete("member-drop-preview")
         canvas.delete("member-selection")
         self._name_items = []
         self._symbol_items = []
@@ -455,11 +468,7 @@ class UmlCanvas(ttk.Frame):
             cid, x, y = card["id"], card["x"], card["y"]
             tags = ("drawing", "focus-card") if cid == focused else ("drawing",)
             methods = self._methods(card)
-            width = self._card_width(card, methods)
-            details = list(self._header_details(card))
-            heading_height = self.row_height + len(details)*self.normal.metrics("linespace")
-            member_rows = max(1, len(card["attributes"])) + max(1, len(methods))
-            height = heading_height + self.row_height * member_rows
+            width, heading_height, height, details = self._card_geometry(card, methods)
             self.cards[cid] = (x, y, x+width, y+height)
             canvas.create_rectangle(x, y, x+width, y+height, fill=self._color("white"), outline="", width=0, tags=(*tags, "class-card"))
             colored = not self.monochrome and (focused is None or cid == focused)
@@ -485,7 +494,7 @@ class UmlCanvas(ttk.Frame):
             cursor = y+heading_height
             for section in ("attributes", "methods"):
                 rows = card[section] if section=="attributes" else methods
-                section_rows = max(1,len(rows))
+                section_rows = self._section_rows(rows)
                 canvas.create_rectangle(x,cursor,x+width,cursor+section_rows*self.row_height,
                     fill=self._color(UML_SECTION_FILLS[section]) if colored else self._color('white'),outline='',
                     tags=(*tags,'class-'+section+'-fill'))
@@ -501,18 +510,18 @@ class UmlCanvas(ttk.Frame):
                     self._draw_member(card, section, row, cursor, tags)
                     cursor += row_height
                 if not rows:
-                    if not self.exporting:
-                        canvas.create_text(x+width/2, cursor+self.row_height/2,
-                                           anchor="center", text=tr('Add attribute') if section == 'attributes' else tr('Add method'),
-                                           font=self._empty_member_hint_font(),
-                                           fill=self._empty_member_hint_color(self._color(UML_SECTION_FILLS[section]) if colored else self._color('white')),
-                                           tags=(*tags, 'empty-member-hint'))
+                    # Keep an empty UML row in both the editor and export.
                     cursor += self.row_height
-                # A virtual add-row anchors keyboard navigation and the editor,
-                # without increasing card geometry or covering a real text row.
                 if not self.exporting:
-                    self.fields[cid, section, None] = (x+self._space(8), cursor-self.row_height+2,
-                                                       x+width-self._space(8), cursor-2)
+                    # The add-row is real editor space, separate from members.
+                    self.fields[cid, section, None] = (x+self._space(8), cursor+2,
+                                                       x+width-self._space(8), cursor+self.row_height-2)
+                    canvas.create_text(x+width/2, cursor+self.row_height/2,
+                                       anchor="center", text=tr('Add attribute') if section == 'attributes' else tr('Add method'),
+                                       font=self._empty_member_hint_font(),
+                                       fill=self._empty_member_hint_color(self._color(UML_SECTION_FILLS[section]) if colored else self._color('white')),
+                                       tags=(*tags, 'add-member-hint'))
+                    cursor += self.row_height
             # Paint the contour last, over full-bleed section fills, including at zoom.
             canvas.create_rectangle(x,y,x+width,y+height,fill='',outline=self._color(EDGE),width=1,
                                     tags=(*tags,'class-border'))
@@ -548,6 +557,7 @@ class UmlCanvas(ttk.Frame):
         if focused is not None:
             self._dim_background()
             canvas.tag_raise("focus-card")
+        self._draw_name_selection()
         if self.monochrome:
             self._apply_monochrome()
         canvas.scale("drawing", 0, 0, self.zoom, self.zoom)
@@ -566,39 +576,17 @@ class UmlCanvas(ttk.Frame):
     def _draw_add_controls(self):
         if self.exporting or self.delete_mode:
             return
-        selected = self.editor.selected_class_ids()
-        if self.editing is not None:
-            selected = selected | {self.editing[0]}
-        for cid in selected:
-            if cid not in self.cards:
-                continue
-            right = self.cards[cid][2]
+        # Whole add-rows are clickable; no floating buttons outside the card.
+        for card in reversed(self.editor.document["classes"]):
+            cid = card['id']
             for section in ('attributes', 'methods'):
                 field = (cid, section, None)
-                box = self.fields[field]
-                cy = (box[1]+box[3])/2
-                u = self.typography.units
-                bounds = (right+u(5)/self.zoom, cy-u(12)/self.zoom, right+u(37)/self.zoom, cy+u(12)/self.zoom)
-                self.add_regions[field] = bounds
-                tags = ('drawing', 'add-control')
-                accent = self._color(UML_SECTION_INKS[section])
-                # Draw UI surfaces in final display coordinates, like the editor
-                # overlay: scaling a contour afterwards defeats pixel alignment
-                # and cannot resize raster fallbacks on Windows/X11.
-                display_bounds = tuple(value*self.zoom for value in bounds)
-                surface = rounded(self.canvas, *display_bounds, radius=u(5),
-                        fill=self._color(UML_SECTION_FILLS[section]), outline=accent, group='add-control')
-                self.canvas.addtag_withtag('drawing', 'add-control')
-                # Center on the rendered contour after its pixel alignment,
-                # rather than rounding the glyph and its container separately.
-                left, top, right_edge, bottom = self.canvas.bbox(surface)
-                icon(self.canvas, (left+right_edge)/2, (top+bottom)/2, 'edit.add', self.normal,
-                     accent, pixels=u(16), tags=tags)
+                self.add_regions[field] = self.fields[field]
 
     def _add_at(self, event):
         x, y = self.point(event)
-        return next((field for field, box in self.add_regions.items()
-                     if box[0] <= x <= box[2] and box[1] <= y <= box[3]), None)
+        hit = self.hit(x, y)
+        return hit if hit in self.add_regions else None
 
     def _draw_name_selection(self):
         canvas = self.canvas
@@ -631,7 +619,7 @@ class UmlCanvas(ttk.Frame):
         selection = self._color(SELECT)
         for item in canvas.find_withtag("drawing"):
             tags = canvas.gettags(item)
-            if "class_selection" in tags or "source-save" in tags or "add-control" in tags:
+            if {"class_selection", "member-selection", "selected-member-icon", "source-save", "add-control"}.intersection(tags):
                 continue
             kind = canvas.type(item)
             if 'cat-head' in tags:
@@ -679,6 +667,25 @@ class UmlCanvas(ttk.Frame):
                     colors[color] = "#{:02x}{:02x}{:02x}".format(*rgb)
                 canvas.itemconfigure(item, **{option: colors[color]})
 
+    def _comment_geometry(self, note, *, tags=()):
+        """Measure wrapping with the same Tk text item that drawing uses."""
+        x, y = note["x"], note["y"]
+        width = note.get("width")
+        editing = self.comment_note is note
+        text = self.canvas.create_text(x+self._space(10), y+self._space(8),
+            text=note["text"] or " ", anchor="nw",
+            width=(width-2*self._space(15) if width else 240)*self.zoom,
+            font=self.diagram_normal, fill=self._color(INK), tags=tags)
+        left, top, right, bottom = self.canvas.bbox(text)
+        if width is None:
+            width = max(250 if editing and self.new_comment else 86,
+                        (right-left)/self.zoom + 2*self._space(14))
+        height = max(note.get("height", 0), (bottom-top)/self.zoom + 2*self._space(8))
+        if editing:
+            height = max(76, height)
+            self.canvas.itemconfigure(text, state="hidden")
+        return text, (x, y, x+width, y+height)
+
     def _draw_comments(self):
         canvas = self.canvas
         notes = self.editor.document["comments"]
@@ -687,19 +694,8 @@ class UmlCanvas(ttk.Frame):
         for note in notes:
             x, y = note["x"], note["y"]
             tags = ("drawing", "comment")
-            width = note.get("width")
-            editing = self.comment_note is note
-            text = canvas.create_text(x+self._space(10), y+self._space(8), text=note["text"] or " ", anchor="nw",
-                                      width=(width-2*self._space(15) if width else 240)*self.zoom,
-                                      font=self.diagram_normal, fill=self._color(INK), tags=tags)
-            left, top, right, bottom = canvas.bbox(text)
-            if width is None:
-                width = max(250 if editing and self.new_comment else 86, (right-left)/self.zoom + 2*self._space(14))
-            height = max(note.get("height", 0), (bottom-top)/self.zoom + 2*self._space(8))
-            if editing:
-                height = max(76, height)
-                canvas.itemconfigure(text, state="hidden")
-            right, bottom = x+width, y+height
+            text, bounds = self._comment_geometry(note, tags=tags)
+            _, _, right, bottom = bounds
             self.notes[note["id"]] = (x, y, right, bottom)
             selected = self.editor.selection == note["id"] and not self.exporting
             edge = self._color(SELECT) if selected else self._color(EDGE)
@@ -726,19 +722,36 @@ class UmlCanvas(ttk.Frame):
                      if (bounds := self.notes.get(note["id"]))
                      and bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3]), None)
 
-    def _draw_relationships(self):
-        canvas = self.canvas
-        self.relationship_labels = []
+    def _relationship_routes(self, bounds):
         groups = defaultdict(list)
         for relation in self.editor.document["relationships"]:
-            pair = tuple(sorted((relation["start"], relation["end"])))
-            groups[pair].append(relation)
+            groups[tuple(sorted((relation["start"], relation["end"])))].append(relation)
         for pair, relations in groups.items():
             for index, relation in enumerate(relations):
                 lane = index if pair[0] == pair[1] else index - (len(relations)-1)/2
                 if relation["start"] != pair[0]:
                     lane = -lane
-                self._draw_relationship(relation, lane)
+                start = self._relationship_card_bounds(bounds[relation['start']])
+                end = self._relationship_card_bounds(bounds[relation['end']])
+                points = association_points(start, end, lane)
+                if relation['start'] == relation['end']:
+                    points = self_relationship_points(start, lane, relation.get('bend', 0))
+                elif relation.get('bend'):
+                    points = curved_points(start, end, relation['bend'])
+                yield relation, points
+
+    def _draw_relationships(self):
+        canvas = self.canvas
+        self.relationship_labels = []
+        self._relationship_label_bindings = {}
+        occupied = [*self.cards.values(), *self.notes.values()]
+        for relation, points in self._relationship_routes(self.cards):
+            span = None
+            if relation['label']:
+                span = getattr(self, '_export_name_spans', {}).get(relation['id'])
+                if span is None:
+                    span = name_span(points, occupied)
+            self._draw_relationship(relation, points, span)
         # Exact segments also cover curved paths; their bounding rectangles would
         # unnecessarily block large parts of the diagram.
         segments = []
@@ -760,10 +773,11 @@ class UmlCanvas(ttk.Frame):
             center = (x+((bounds[0]+bounds[2])/2-x)/scale,
                       y+((bounds[1]+bounds[3])/2-y)/scale)
             size = ((bounds[2]-bounds[0])/scale, (bounds[3]-bounds[1])/scale)
-            position, box = place_label(center, size, occupied, segments)
+            position, box = place_label(center, size, occupied, segments,
+                                        anchor=self._relationship_label_bindings[item])
             canvas.move(item, position[0]-center[0], position[1]-center[1])
             occupied.append(box)
-        if groups:
+        if self.editor.document["relationships"]:
             canvas.tag_lower("relationship-line", "class-card")
 
     def _relationship_card_bounds(self, bounds):
@@ -773,15 +787,8 @@ class UmlCanvas(ttk.Frame):
         left, top, right, bottom = bounds
         return left-inset, top-inset, right+inset, bottom+inset
 
-    def _draw_relationship(self, relation, lane):
+    def _draw_relationship(self, relation, points, span):
         canvas = self.canvas
-        start_bounds = self._relationship_card_bounds(self.cards[relation["start"]])
-        end_bounds = self._relationship_card_bounds(self.cards[relation["end"]])
-        points = association_points(start_bounds, end_bounds, lane)
-        if relation['start'] == relation['end']:
-            points = self_relationship_points(start_bounds, lane, relation.get('bend',0))
-        elif relation.get('bend'):
-            points = curved_points(start_bounds, end_bounds, relation['bend'])
         selected = relation["id"] == self.editor.selection and not self.exporting
         color = self._color(SELECT) if selected else self._color(EDGE)
         text_color = self._color(SELECT) if selected else self._color(INK)
@@ -791,24 +798,24 @@ class UmlCanvas(ttk.Frame):
                            fill=color, width=thickness, joinstyle="round",
                            dash=(7, 5) if relation["kind"] == "realization" else (),
                            tags=(*tags, "relationship-line", "relationship-geometry"))
+        stroke = max(1, int(2*self.diagram_scale+.5))
+        def add_label(text, anchor, field="name"):
+            item = canvas.create_text(*anchor.point, text=text, font=self.diagram_normal,
+                                      fill=text_color, tags=(*tags, "relationship-label:"+field))
+            self.relationship_labels.append(item)
+            self._relationship_label_bindings[item] = anchor
         if relation["label"]:
-            first, last = (points[len(points)//2-1],points[len(points)//2]) if relation.get('bend') else max(
-                zip(points, points[1:]), key=lambda pair: hypot(pair[1][0]-pair[0][0], pair[1][1]-pair[0][1]))
-            x, y = (first[0]+last[0])/2, (first[1]+last[1])/2
-            vertical = abs(last[1]-first[1]) > abs(last[0]-first[0])
-            self.relationship_labels.append(canvas.create_text(x+6 if vertical else x, y if vertical else y-5,
-                               anchor="w" if vertical else "s", text=relation["label"],
-                               font=self.diagram_normal, fill=text_color, tags=tags))
+            add_label(relation["label"], name_label_anchor(points, span, clearance=6+stroke/2))
         kind = relation["kind"]
         symbol_end = "end" if kind in ("inheritance", "realization") else "start" if kind != "association" else None
         for key, first, next_point in (("start", points[0], points[1]), ("end", points[-1], points[-2])):
             if key != symbol_end and relation["direction"] not in (key, "both"):
                 # A filled strip joins the plain line to the border centreline.
                 # It does not depend on opaque card backgrounds in exports.
-                stroke = max(1, int(2*self.diagram_scale+.5))
+                join_stroke = max(1, int(2*self.diagram_scale+.5))
                 if selected:
-                    stroke += 2/self.zoom
-                shape = plain_endpoint_join(self.cards[relation[key]], first, next_point, stroke)
+                    join_stroke += 2/self.zoom
+                shape = plain_endpoint_join(self.cards[relation[key]], first, next_point, join_stroke)
                 if shape:
                     canvas.create_polygon(*shape, fill=color, outline="", width=0,
                                           tags=(*tags, "relationship-line", "relationship-join"))
@@ -830,11 +837,12 @@ class UmlCanvas(ttk.Frame):
             for suffix, side in (("multiplicity", 1), ("role", -1)):
                 text = relation[key + "_" + suffix]
                 if text:
-                    width = self.layout_normal.measure(text)
-                    x, y = multiplicity_position(first, next_point, width, side=side,
-                                                 clearance=self.typography.units(18) if key == symbol_end or navigable else 0)
-                    self.relationship_labels.append(canvas.create_text(max(width/2+4, x), max(10, y), text=text,
-                                       fill=text_color, font=self.diagram_normal, tags=tags))
+                    size = (self.layout_normal.measure(text), self.layout_normal.metrics('linespace'))
+                    has_head = key == symbol_end or navigable
+                    anchor = end_label_anchor(points, key, size, side,
+                        head=self.typography.units(18) if has_head else 0,
+                        clearance=6+stroke/2+(9*context_for(self).state.ui_scale if has_head else 0))
+                    add_label(text, anchor, key+"_"+suffix)
 
     def _relationship_at(self, event):
         x, y = self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
@@ -1009,7 +1017,6 @@ class UmlCanvas(ttk.Frame):
     def _position_grip_preview(self, editor, grip, top, min_x, min_y, max_x, max_height):
         canvas = self.canvas
         tag = "member-drag-preview"
-        card_left, _, card_right, _ = (value*self.zoom for value in self.cards[editor.cid])
         width = grip.winfo_reqwidth()+2*PANEL_INSET
         height = grip.winfo_reqheight()+8
         anchor_x, anchor_y = editor.reorder_anchor
@@ -1025,12 +1032,11 @@ class UmlCanvas(ttk.Frame):
             if not editor.can_reorder():
                 canvas.create_line(center-17, arrow_y+17, center+17, arrow_y-17,
                                    fill=self._color(SELECT), width=3, tags=tag)
-        if grip.preview_row is not None:
-            _, target_top, _, target_bottom = self.fields[editor.cid, editor.section, grip.preview_row]
-            line_y = (target_top-2)*self.zoom if target_top*self.zoom < top else (target_bottom+2)*self.zoom
-            canvas.create_line(card_left+3, line_y, card_right-3, line_y, fill=self._color(SELECT), width=SELECTION_WIDTH, tags=tag)
-            for endpoint in (card_left+3, card_right-3):
-                canvas.create_oval(endpoint-3, line_y-3, endpoint+3, line_y+3, fill=self._color(SELECT), outline="", tags=tag)
+        if editor.can_reorder() and grip.preview_row is not None:
+            ids = editor.visible_row_ids()
+            delta = ids.index(grip.preview_row)-ids.index(editor.row_id)
+            direction = (-1 if delta < 0 else 1) if delta else grip.direction
+            self._draw_member_drop((editor.cid, editor.section, grip.preview_row), direction, tag)
 
     def snapshot(self):
         self.flush_diagram_scale()
@@ -1049,8 +1055,39 @@ class UmlCanvas(ttk.Frame):
                                    (hidden.display_abstract, self.abstract),
                                    (hidden.display_method_abstract, self.method_abstract)):
                 target.configure(**source.actual())
-            hidden._export_widths = {card['id']: hidden._card_width(card, hidden._methods(card))
-                                     for card in self.editor.document['classes']}
+            from .uml_export_layout import vertical_offsets
+            hidden._appearance_metrics()
+            layout_bounds, reductions = {}, {}
+            for card in self.editor.document['classes']:
+                cid = card['id']
+                methods = hidden._methods(card)
+                width, _, height, _ = hidden._card_geometry(card, methods)
+                hidden._export_widths[cid] = width
+                reduction = 2*hidden.row_height
+                reductions[cid] = reduction
+                x, y = card['x'], card['y']
+                # Include the editor's add-rows before computing compaction.
+                layout_bounds[cid] = (x, y, x+width, y+height+reduction)
+            for note in self.editor.document['comments']:
+                text, bounds = hidden._comment_geometry(note)
+                layout_bounds[note['id']] = bounds
+                hidden.canvas.delete(text)
+            # Keep each name on the same visible part of its relationship as
+            # in the editor, even when shortening cards changes the free space.
+            card_bounds = {card['id']: layout_bounds[card['id']]
+                           for card in self.editor.document['classes']}
+            hidden._export_name_spans = {
+                relation['id']: name_span(points, list(layout_bounds.values()))
+                for relation, points in hidden._relationship_routes(card_bounds)
+                if relation['label']}
+            offsets = vertical_offsets(layout_bounds, reductions)
+            hidden.editor.document = {
+                **self.editor.document,
+                'classes': [{**card, 'y': card['y']-offsets[card['id']]}
+                            for card in self.editor.document['classes']],
+                'comments': [{**note, 'y': note['y']-offsets[note['id']]}
+                             for note in self.editor.document['comments']],
+            }
             hidden.draw()
             bounds = hidden.canvas.bbox("drawing")
             if bounds is None:
@@ -1444,12 +1481,9 @@ class UmlCanvas(ttk.Frame):
             self._draw_relationship_preview()
 
     def _click(self, event):
-        add = self._add_at(event)
-        if add is not None:
-            self.save_tip.hide()
-            self.drag = None
-            self.begin_edit(*add)
-            return 'break'
+        previous_member = (self.member_selection if self.member_selection is not None
+                           and self.editor.selection == self.member_selection[0] else None)
+        self.member_drag = None
         save = self._save_at(event)
         if save is not None:
             self.save_tip.hide()
@@ -1498,6 +1532,12 @@ class UmlCanvas(ttk.Frame):
             self.draw()
             self.drag_moved = False
             self.drag = (cid, x, y, self.editor._snapshot())
+            field = self.member_selection
+            if (field is not None and field == previous_member and field[2] is not None
+                    and field[2] in self._movable_row_ids(cid, field[1])):
+                self.member_drag = dict(field=field, start=(x,y),
+                                        target=field[2], direction=0, moved=False)
+                self.drag = None
         else:
             self.canvas.focus_set()
             relation_id = self._relationship_at(event)
@@ -1511,6 +1551,7 @@ class UmlCanvas(ttk.Frame):
         if self._save_at(event) is not None:
             return "break"
         self.relationship_drag=None
+        self.member_drag = None
         self.dismiss_click_hint()
         self.drag = None
         x, y = self.point(event)
@@ -1532,7 +1573,54 @@ class UmlCanvas(ttk.Frame):
                 self.pending_relationship_edit = True
         return "break"
 
+    def _movable_row_ids(self, cid, section):
+        card = self.editor.card(cid)
+        rows = self._methods(card) if section == 'methods' else card[section]
+        return [row['id'] for row in rows if section != 'methods' or not is_constructor(row)]
+
+    def move_member(self, cid, section, row_id, target_id):
+        visible = self._movable_row_ids(cid, section)
+        if row_id not in visible or target_id not in visible or row_id == target_id:
+            return
+        visible.insert(visible.index(target_id), visible.pop(visible.index(row_id)))
+        card = self.editor.card(cid)
+        by_id = {row['id']: row for row in card[section]}
+        ordered = iter(by_id[rid] for rid in visible)
+        before = self.editor._snapshot()
+        card[section] = [next(ordered) if row['id'] in visible else row for row in card[section]]
+        self.editor._record(before)
+
+    def _draw_member_drop(self, field, direction, tag='member-drop-preview'):
+        left, _, right, _ = self.cards[field[0]]
+        _, top, _, bottom = self.fields[field]
+        y = (top-2 if direction < 0 else bottom+2)*self.zoom
+        left, right = left*self.zoom+3, right*self.zoom-3
+        self.canvas.create_line(left, y, right, y, fill=self._color(SELECT),
+                                width=SELECTION_WIDTH, tags=tag)
+        for endpoint in (left, right):
+            self.canvas.create_oval(endpoint-3, y-3, endpoint+3, y+3,
+                                    fill=self._color(SELECT), outline='', tags=tag)
+
     def _drag(self, event):
+        if self.member_drag is not None:
+            drag = self.member_drag
+            x,y = self.point(event)
+            sx,sy = drag['start']
+            if not drag['moved'] and hypot(x-sx,y-sy)*self.zoom < 6:
+                return
+            drag['moved'] = True
+            if y != drag.get('last_y',sy):
+                drag['direction'] = -1 if y < drag.get('last_y',sy) else 1
+            drag['last_y'] = y
+            cid,section,row_id = drag['field']
+            ids = self._movable_row_ids(cid,section)
+            centers = [(sum(self.fields[cid,section,rid][1::2])/2,rid) for rid in ids]
+            drag['target'] = min(centers,key=lambda item:abs(item[0]-y))[1]
+            self.canvas.delete('member-drop-preview')
+            delta = ids.index(drag['target'])-ids.index(row_id)
+            direction = (-1 if delta < 0 else 1) if delta else drag['direction']
+            self._draw_member_drop((cid,section,drag['target']),direction)
+            return
         if self.relationship_drag:
             rid,start_x,start_y,before,original = self.relationship_drag
             x,y=self.point(event)
@@ -1578,6 +1666,13 @@ class UmlCanvas(ttk.Frame):
             self.draw()
 
     def _release(self, event):
+        if self.member_drag is not None:
+            drag = self.member_drag
+            self.member_drag = None
+            self.canvas.delete('member-drop-preview')
+            if drag['moved']:
+                self.move_member(*drag['field'], drag['target'])
+            return
         if self.relationship_drag:
             before=self.relationship_drag[3]
             self.relationship_drag=None
@@ -1594,6 +1689,8 @@ class UmlCanvas(ttk.Frame):
                 self.editor._record(before)
 
     def _escape(self, event):
+        self.member_drag = None
+        self.canvas.delete('member-drop-preview')
         self.editor._multi_selection = set()
         self.draw()
         self.pending_relationship_edit = False
@@ -1617,6 +1714,8 @@ class UmlCanvas(ttk.Frame):
         return "break"
 
     def _context(self, event):
+        self.member_drag = None
+        self.canvas.delete("member-drop-preview")
         self.pending_relationship_edit=False
         self.relationship_drag=None
         from .integration import UML_FILES_LABEL, import_python_uml_files

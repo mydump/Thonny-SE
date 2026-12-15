@@ -718,28 +718,11 @@ class InlineMemberEditor(tk.Frame):
                     (self.kind.get() == "constructor" or self.original is not None and is_constructor(self.original)))
 
     def visible_row_ids(self):
-        card = self.editor.card(self.cid)
-        rows = self.diagram._methods(card) if self.section == "methods" else card[self.section]
-        return [row["id"] for row in rows if self.section != "methods" or not is_constructor(row)]
+        return self.diagram._movable_row_ids(self.cid, self.section)
 
     def move_to(self, target_id):
-        if not self.can_reorder():
-            return
-        visible = self.visible_row_ids()
-        if self.row_id not in visible or target_id not in visible:
-            return
-        start, target = visible.index(self.row_id), visible.index(target_id)
-        if start == target:
-            return
-        visible.insert(target, visible.pop(start))
-        card = self.editor.card(self.cid)
-        rows = card[self.section]
-        by_id = {row["id"]: row for row in rows}
-        ordered = iter(by_id[row_id] for row_id in visible)
-        movable = set(visible)
-        before = self.editor._snapshot()
-        card[self.section] = [next(ordered) if row["id"] in movable else row for row in rows]
-        self.editor._record(before)
+        if self.can_reorder():
+            self.diagram.move_member(self.cid, self.section, self.row_id, target_id)
 
     def close(self, refresh=True):
         diagram = self.diagram
