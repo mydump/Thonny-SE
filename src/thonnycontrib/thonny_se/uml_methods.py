@@ -152,8 +152,9 @@ def is_constructor(row):
     return method.get("kind") == "constructor" or method.get("name") in ("__init__", "__new__")
 
 
-def visible_methods(card):
-    return [row for row in card["methods"] if not is_constructor(row) or constructor_parameters(row)]
+def visible_methods(card, *, show_parameterless_constructors=False):
+    return [row for row in card["methods"]
+            if show_parameterless_constructors or not is_constructor(row) or constructor_parameters(row)]
 
 
 

@@ -20,7 +20,7 @@ from thonny.ui_utils import (
 )
 
 from ._version import __version__
-from .diagram_preferences import APPEARANCE, STRUCTOGRAM_CAT_BLOCKS, STRUCTOGRAM_HINTS, UML_EARS, UML_HINTS, OBJECT_METHODS, UML_CONSTRUCTOR_NAME, UML_CHECK_TYPES, UML_METHOD_STYLE, UML_AUTO_DEFAULTS, UML_USE_MULTIPLICITY, UML_CHECK_VALUES, OBJECT_CHECK_ARGUMENTS
+from .diagram_preferences import APPEARANCE, STRUCTOGRAM_CAT_BLOCKS, STRUCTOGRAM_HINTS, UML_EARS, UML_HINTS, OBJECT_METHODS, UML_RULER, UML_CONSTRUCTOR_NAME, UML_ALWAYS_SHOW_CONSTRUCTOR, UML_CHECK_TYPES, UML_METHOD_STYLE, UML_AUTO_DEFAULTS, UML_USE_MULTIPLICITY, UML_CHECK_VALUES, OBJECT_CHECK_ARGUMENTS
 
 
 PROJECT_URL = "https://github.com/mydump/Thonny-SE"
@@ -125,6 +125,7 @@ class ThonnySEOptionsPage(ConfigurationPage):
         uml = group(tr('UML editor'))
         check(uml, UML_HINTS, 'Hide introductory hints in this editor')
         check(uml, UML_CONSTRUCTOR_NAME, 'Display __init__ as the class name in diagrams')
+        check(uml, UML_ALWAYS_SHOW_CONSTRUCTOR, 'Always show the constructor')
         check(uml, UML_USE_MULTIPLICITY, 'Call relationship counts multiplicity instead of cardinality')
         row = ttk.Frame(uml)
         row.pack(fill="x", pady=(6, 5))
@@ -208,7 +209,7 @@ class ThonnySEOptionsPage(ConfigurationPage):
                 editor.diagram.draw()
                 if APPEARANCE in changed:
                     editor.palette.refresh_appearance()
-            elif isinstance(editor, UmlEditor) and changed & {APPEARANCE, UML_HINTS, UML_EARS, UML_CONSTRUCTOR_NAME, UML_CHECK_TYPES, UML_METHOD_STYLE, UML_AUTO_DEFAULTS, UML_USE_MULTIPLICITY, UML_CHECK_VALUES}:
+            elif isinstance(editor, UmlEditor) and changed & {APPEARANCE, UML_HINTS, UML_EARS, UML_CONSTRUCTOR_NAME, UML_ALWAYS_SHOW_CONSTRUCTOR, UML_CHECK_TYPES, UML_METHOD_STYLE, UML_AUTO_DEFAULTS, UML_USE_MULTIPLICITY, UML_CHECK_VALUES}:
                 editor.diagram.draw()
                 member = editor.diagram.member_editor
                 if member is not None and hasattr(member, "_refresh_type_feedback"):
@@ -245,7 +246,7 @@ def install():
     workbench = get_workbench()
     for key, value in APPEARANCE_DEFAULTS.items():
         workbench.set_default(key, value)
-    for option in (STRUCTOGRAM_CAT_BLOCKS, STRUCTOGRAM_HINTS, UML_HINTS, UML_EARS, UML_USE_MULTIPLICITY):
+    for option in (STRUCTOGRAM_CAT_BLOCKS, STRUCTOGRAM_HINTS, UML_HINTS, UML_EARS, UML_USE_MULTIPLICITY, UML_ALWAYS_SHOW_CONSTRUCTOR, UML_RULER):
         workbench.set_default(option, False)
     for option in (OBJECT_CHECK_ARGUMENTS, OBJECT_METHODS, UML_CONSTRUCTOR_NAME, UML_CHECK_TYPES, UML_AUTO_DEFAULTS, UML_CHECK_VALUES):
         workbench.set_default(option, True)

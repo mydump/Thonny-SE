@@ -6,13 +6,26 @@
 import math
 from .uml_relationships import card_edge_toward, self_relationship_points
 
-GRID_STEP = 24
-GRID_ORIGIN = 8
+GRID_STEP = 20
+GRID_ORIGIN = 0
 
 
 def magnet(value, *, tolerance=5):
     target = GRID_ORIGIN + round((value-GRID_ORIGIN)/GRID_STEP)*GRID_STEP
     return target if abs(target-value) <= tolerance else value
+
+
+def magnet_edges(value, offsets=(0,), *, tolerance=5):
+    """Use the nearest grid alignment of any translated edge, preserving size."""
+    corrections = [GRID_ORIGIN+round((value+offset-GRID_ORIGIN)/GRID_STEP)*GRID_STEP-(value+offset)
+                   for offset in offsets]
+    candidates = [delta for delta in corrections if abs(delta) <= tolerance]
+    return value+min(candidates, key=abs) if candidates else value
+
+
+def ruler_step(zoom, minimum=75):
+    """Readable major ticks, all integer multiples of the shared grid unit."""
+    return next((step for step in (100,200,500,1000,2000,5000) if step*zoom >= minimum),5000)
 
 
 def dragged_bend(start, end, delta, previous=0, *, tolerance=8):

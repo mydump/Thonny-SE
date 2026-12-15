@@ -1,5 +1,8 @@
 {
   "Appearance": "Darstellung",
+  "Click to add": "Klicken zum Hinzufügen",
+  "Ruler": "Lineal",
+  "Always show the constructor": "Konstruktor immer anzeigen",
   "Light": "Hell",
   "Dark": "Dunkel",
   "UI theme": "Oberflächen-Theme",

@@ -50,13 +50,16 @@ class UmlEditor(GraphicalDocument):
             style='SE.Monochrome.TCheckbutton',command=self._set_monochrome)
         self.monochrome_button.pack(side='left',padx=(0,28))
         self._build_zoom_controls()
-        from .diagram_preferences import UML_GRID
         self.grid_choices = {'none': tr('No grid'), 'visual': tr('Simple grid'), 'magnetic': tr('Magnetic grid')}
         self.grid_value = tk.StringVar(self, value=self.grid_choices[self.diagram.grid_mode])
         self.grid_picker = ttk.Combobox(self.zoom_bar, textvariable=self.grid_value,
             values=tuple(self.grid_choices.values()), state='readonly', width=19, style='SE.TCombobox')
         self.grid_picker.pack(side='right', padx=(0, 16))
         self.grid_picker.bind('<<ComboboxSelected>>', self._grid_selected)
+        self.ruler = tk.BooleanVar(self, value=self.diagram.show_ruler)
+        self.ruler_button = ttk.Checkbutton(self.zoom_bar, text=tr('Ruler'), variable=self.ruler,
+            style='SE.Monochrome.TCheckbutton', command=self._ruler_selected)
+        self.ruler_button.pack(side='right', padx=(0, 12))
         self._refresh()
 
         from .uml_source_status import SourceStatus
@@ -131,6 +134,17 @@ class UmlEditor(GraphicalDocument):
     def _set_monochrome(self):
         self.diagram.monochrome=self.monochrome.get()
         self.diagram.draw()
+
+    def _ruler_selected(self):
+        from .diagram_preferences import UML_RULER
+        workbench = get_workbench()
+        selected = self.ruler.get()
+        workbench.set_option(UML_RULER, selected)
+        for editor in workbench.get_editor_notebook().get_all_editors():
+            if isinstance(editor, UmlEditor):
+                editor.ruler.set(selected)
+                editor.diagram.show_ruler = selected
+                editor.diagram._draw_grid()
 
     def _grid_selected(self, event=None):
         from .diagram_preferences import UML_GRID

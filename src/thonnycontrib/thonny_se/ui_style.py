@@ -4,6 +4,8 @@
 
 """Shared styling for the plugin's drawn controls and diagram surfaces."""
 
+RULER_FILL = "#f1f3f5"
+GRID_MAJOR = "#dce2e8"
 EDGE = "#77828d"
 INK = "#20252a"
 MUTED = "#596574"
@@ -54,6 +56,8 @@ DARK_MONOCHROME_CANVAS = "#222222"
 DARK_MONOCHROME_SURFACE = "#303030"
 DARK_MONOCHROME_INK = "#eeeeee"
 DARK_DIAGRAM_COLORS = {
+    RULER_FILL: "#292e35",
+    GRID_MAJOR: "#39434f",
     "white": "#2b3139",
     "#ffffff": "#2b3139",
     INK: "#e2e6eb",
