@@ -36,10 +36,10 @@ Mit dem Gestaltungsregler links unten stellst du ein, wie kompakt und kräftig d
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/manual/design-controls-dark.png">
-  <img src="images/manual/design-controls.png" alt="UML-Diagramm mit Gestaltungsregler links, Rasterauswahl und Zoom rechts" width="900">
+  <img src="images/manual/design-controls.png" alt="UML-Diagramm mit Gestaltung links, Lineal und Rasterauswahl sowie Zoom rechts" width="900">
 </picture>
 
-*Links steht die Gestaltung auf 150 %, rechts der Ansichtszoom auf 105 %. Das Raster wählst du in der Mitte.*
+*Links steht die Gestaltung auf 150 %, rechts der Ansichtszoom auf 100 %. Lineal und Raster wählst du in der Mitte.*
 
 ### Helle oder dunkle Darstellung wählen
 
@@ -124,7 +124,7 @@ Klicke auf die freie Fläche mit rechts und lege eine `Neue Klasse` an. Attribut
 
 ### Attribute, Methoden und Parameter bearbeiten
 
-Öffne den gewünschten Eintrag mit einem Doppelklick. Ergänze Namen, Typen und bei Bedarf Start- oder Standardwerte. Neue Einträge ergänzt du über das Kontextmenü (`Attribut hinzufügen` oder `Methode hinzufügen`) oder die Plus-Schaltflächen rechts an der ausgewählten Klasse.
+Öffne den gewünschten Eintrag mit einem Doppelklick. Ergänze Namen, Typen und bei Bedarf Start- oder Standardwerte. Neue Einträge ergänzt du über das Kontextmenü (`Attribut hinzufügen` oder `Methode hinzufügen`) oder mit einem Klick auf die entsprechende Hinzufügen-Zeile in der Klassenkarte.
 
 Bei einer Methode hat jeder Parameter eine eigene Zeile. Bestätige deine Bearbeitung mit dem Häkchen. Mit <kbd>Esc</kbd> brichst du sie ab.
 

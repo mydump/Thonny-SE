@@ -36,10 +36,10 @@ Use the design slider at the bottom left to adjust how compact and bold your dia
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/manual/design-controls-dark.png">
-  <img src="images/manual/design-controls.png" alt="UML diagram with the design slider on the left, grid selection and zoom on the right" width="900">
+  <img src="images/manual/design-controls.png" alt="UML diagram with design on the left, ruler and grid selection, and zoom on the right" width="900">
 </picture>
 
-*Design is set to 150 % on the left, view zoom to 105 % on the right. Choose the grid in the middle.*
+*Design is set to 150 % on the left, view zoom to 100 % on the right. Choose rulers and the grid in the middle.*
 
 ### Choose light or dark appearance
 
@@ -124,7 +124,7 @@ Add relationships through a class’s context menu. Choose the relationship type
 
 ### Edit attributes, methods and parameters
 
-Double-click the entry you want to edit. Add names, types and initial or default values where needed. Add entries through the context menu (`Add attribute` or `Add method`) or the plus buttons to the right of the selected class.
+Double-click the entry you want to edit. Add names, types and initial or default values where needed. Add entries through the context menu (`Add attribute` or `Add method`) or click the corresponding add row inside the class card.
 
 Each method parameter has its own row. Confirm your edit with the check mark. Press <kbd>Esc</kbd> to cancel.
 

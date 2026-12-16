@@ -20,7 +20,7 @@ Plane deine Software direkt in Thonny. Mit Struktogrammen, UML und einer interak
 
 | Hell | Dunkel |
 | --- | --- |
-| <a href="images/readme/02-uml.png?raw=true"><img src="images/readme/02-uml.png" alt="Bankmodell mit Vererbung, Aggregation und Gestaltungsregler" width="500"></a> | <a href="images/readme/02-uml-dark.png?raw=true"><img src="images/readme/02-uml-dark.png" alt="Bankmodell mit Vererbung, Aggregation und Gestaltungsregler (dunkle Darstellung)" width="500"></a> |
+| <a href="images/readme/02-uml.png?raw=true"><img src="images/readme/02-uml.png" alt="Bankmodell mit Vererbung, Aggregation, Hinzufügen-Zeilen und Lineal" width="500"></a> | <a href="images/readme/02-uml-dark.png?raw=true"><img src="images/readme/02-uml-dark.png" alt="Bankmodell mit Vererbung, Aggregation, Hinzufügen-Zeilen und Lineal (dunkle Darstellung)" width="500"></a> |
 
 `Zwischen Modell und Code wechseln` – Erzeuge Python-Code aus deinen Diagrammen oder Diagramme aus deinem Code. Bei verknüpften Klassen entscheidest du, welche Änderungen du übernimmst.
 
@@ -36,7 +36,7 @@ Plane deine Software direkt in Thonny. Mit Struktogrammen, UML und einer interak
 
 `Diagramme mitnehmen` – Speichere deine Entwürfe als PNG, SVG oder WebP. Für dein Arbeitsblatt, deine Präsentation oder deine Dokumentation.
 
-<img src="images/readme/04-export.png" alt="PNG-Export mit Bildgröße, Transparenz und monochromer Ausgabe" width="267">
+<img src="images/readme/04-export.png" alt="PNG-Export mit Bildgröße, Transparenz, monochromer Ausgabe und heller oder dunkler Darstellung" width="267">
 
 <br>
 
@@ -137,68 +137,59 @@ Stand 9. November 2026.
 - Anweisungen, Funktionsaufrufe, ein-, zwei- und mehrseitige Auswahl.
 - SOLANGE-Schleifen, feste Wiederholungsanzahl, Zählschleifen und Für-jedes-Schleifen.
 - Umschaltbare einfache und vollständige Bausteinpalette.
-- Bausteine aktivieren und deaktivieren. Deaktivierte Teilbäume bleiben im Entwurf erhalten und werden beim Python- und Grafikexport ausgelassen.
+- Bausteine und Teilbäume aktivieren oder deaktivieren; deaktivierte Bereiche beim Python- und Grafikexport auslassen.
 - Drag-and-drop, Gesamt- und zusammenhängende Mehrfachauswahl sowie Zwischenablage, auch zwischen Diagramm-Tabs.
-- Rückgängig/Wiederholen, Zoom und Scrollen sowie Tastaturnavigation und Tastaturbearbeitung.
-- Einstellbare Diagrammgestaltung mit Linienstärke, Innenabständen und Schriftstärke; auch für den Grafikexport.
-- Die Gestaltung gilt für den geöffneten Tab und wird nicht in der Diagrammdatei gespeichert.
-- Python-Import aus dem gesamten Editorinhalt oder einer Textauswahl. Nicht strukturell unterstützte Konstrukte werden als Codeblöcke übernommen.
-- Python-Export des gesamten Diagramms oder einer Bausteinauswahl. Nicht ausführbare Anweisungstexte werden als Kommentare übernommen, Kontrollausdrücke werden geprüft.
-- Monochrome Ansicht.
-- Lesbares, textbasiertes JSON-Dateiformat.
-- Unkomplizierter PNG-, SVG- und WebP-Export mit einstellbarer Rasterauflösung, Transparenz und monochromer Ausgabe.
+- Rückgängig/Wiederholen sowie Tastaturnavigation und Tastaturbearbeitung.
+- Zoom, monochrome Ansicht und einstellbare Diagrammgestaltung mit Linienstärke, Innenabständen und Schriftstärke.
+- Python-Import aus dem gesamten Editorinhalt oder einer Textauswahl; nicht strukturell unterstützte Konstrukte als Codeblöcke übernehmen.
+- Python-Export des gesamten Diagramms oder einer Bausteinauswahl.
+- Speichern und Laden im textbasierten JSON-Format.
+- PNG-, SVG- und WebP-Export mit einstellbarer Rasterauflösung, Transparenz, Darstellung und Diagrammgestaltung.
 
 ### UML-Klasseneditor
 
 - Klassen, abstrakte Klassen und Interfaces.
 - Attribute mit Sichtbarkeit, Typ und optionalem Startwert.
 - Methoden mit Sichtbarkeit, Parametern, Parametertypen, Standardwerten und Rückgabetyp.
-- Konstruktorparameter und optionale Darstellung des Konstruktors unter dem Klassennamen.
+- Konstruktorparameter und einstellbare Konstruktoranzeige.
 - Getter-/Setter-Erzeugung für Attribute.
-- Automatische Anfangswerte beim Auswählen eines Attributtyps, abschaltbar.
+- Optionale automatische Anfangswerte beim Auswählen eines Attributtyps.
 - Getrennt einstellbare Prüfung bekannter Typnamen und passender Anfangs- beziehungsweise Parameter-Standardwerte.
 - Assoziation, gerichtete Assoziation, Aggregation, Komposition, Vererbung und Interface-Realisierung.
 - Rollen, Kardinalitäten/Multiplizitäten und Beziehungsnamen.
 - Selbstbeziehungen für Assoziation, Aggregation und Komposition mit eigenen Rollen und Kardinalitäten/Multiplizitäten.
 - Frei positionierbare Klassenkarten und manuell verformbare Beziehungslinien.
+- Attribute und Methoden innerhalb ihres Bereichs umordnen.
 - Gemeinsames Auswählen und Verschieben mehrerer Klassen sowie Kopieren zwischen Diagrammen, einschließlich interner Beziehungen und angehefteter Kommentare.
-- Optionales sichtbares oder magnetisches Raster zum Einrasten der Klassen.
+- Optionales Lineal sowie sichtbares oder magnetisches Raster zum Ausrichten der Klassenkarten.
 - Verschiebbare und skalierbare Kommentare mit optionaler Klassenzuordnung.
 - Python-Import aus dem aktuellen Editor, einzelnen Dateien oder allen Python-Dateien eines Ordners ohne Unterordner.
 - Beziehungserkennung aus Basisklassen und Attributtypen.
 - Python-Codegenerierung für einzelne Klassen oder das gesamte Diagramm.
 - Persistente Quellenzuordnung und expliziter Abgleich in beide Richtungen, einzeln oder klassenübergreifend.
 - Änderungsvorschau mit Einzel- und Gruppenauswahl sowie Konfliktbehandlung.
-- Erhalt vorhandener Methodenimplementierungen bei Signaturänderungen.
+- Erhalt vorhandener Methodenimplementierungen beim Codeabgleich.
 - Navigation zur verknüpften Klassen-, Methoden- oder Attributdefinition im Python-Code.
-- Ausführung des aktuellen Diagrammstands über Thonnys Befehl `Ausführen` / <kbd>F5</kbd>, ohne vorheriges Speichern oder eigene Python-Datei.
-- Rückgängig/Wiederholen, Zoom und Scrollen.
-- Einstellbare Diagrammgestaltung mit Linienstärke, Innenabständen und Schriftstärke; auch für den Grafikexport.
-- Die Gestaltung gilt für den geöffneten Tab und wird nicht in der Diagrammdatei gespeichert.
-- Lesbares, textbasiertes JSON-Dateiformat.
-- Unkomplizierter PNG-, SVG- und WebP-Export mit einstellbarer Rasterauflösung, Transparenz und monochromer Ausgabe.
+- Direkte Ausführung des UML-Diagramms ohne eigene Python-Datei.
+- Rückgängig/Wiederholen, Zoom, monochrome Ansicht und einstellbare Diagrammgestaltung.
+- Speichern und Laden im textbasierten JSON-Format.
+- PNG-, SVG- und WebP-Export mit einstellbarer Rasterauflösung, Transparenz, Darstellung und Diagrammgestaltung.
 
 ### Objektbank
 
-- Instanziierung von UML-Klassen nach erfolgreicher Ausführung des Diagrammstands. Nach codewirksamen Änderungen ist für neue Objekte eine erneute Ausführung nötig.
-- Mehrere Instanzen nacheinander im selben Dialog mit Vorschlägen für freie Objektnamen.
-- Parameterfelder mit Pflichtangaben, grauen Standardwert-Platzhaltern und Auswahl vorhandener Objekte.
-- Optionale Live-Typprüfung für Literale und bekannte Variablen; standardmäßig aktiviert.
-- Gekoppelte Fokusmarkierung im Eingabefeld und in der Signatur sowie Dokumentation aus Python-Docstrings.
+- Instanziierung von UML-Klassen direkt aus dem ausgeführten Diagramm.
+- Mehrere Instanzen nacheinander erzeugen, mit Vorschlägen für freie Objektnamen.
+- Konstruktor- und Methodenparameter eingeben und vorhandene Objekte als Argumente auswählen.
+- Optionale Live-Typprüfung für Literale und bekannte Variablen.
+- Dokumentation aus Python-Docstrings in Aufrufdialogen.
 - Darstellung benannter Instanzen mit Klasse, Attributwerten und Methoden.
-- Objektkarten umsortieren und vollständig einklappen; Objekte aus der Objektbank entfernen.
-- Gemeinsame Hervorhebung referenzierter Objekte und der Objekte einer Liste, auch wenn die Liste zugeklappt ist.
-- Geänderte Werte leuchten kurz auf.
+- Objektkarten umsortieren und einklappen; Objekte aus der Objektbank entfernen.
+- Gemeinsame Hervorhebung referenzierter Objekte und der Objekte einer Liste.
+- Visuelle Hervorhebung geänderter Werte und Aktualisierung der Objektzustände.
 - Zurückgegebene Objekte unter einem eigenen Namen in die Objektbank übernehmen.
-- Optimierte Darstellung und Auswahl bei vielen Objekten.
-- Methodenaufrufe mit Rückgabe im Dialog und vollständigen Pythonfehlern in der Konsole.
-- Unterbrechen laufender Methoden- und Konstruktoraufrufe; bei Bedarf die Python-Sitzung vollständig beenden.
-- Aktualisierung der Objektzustände nach abgeschlossenen Ausführungen und Methodenaufrufen.
-- Aufklappbare Listen, Tupel, Dictionaries, Sets und Frozensets.
-- Schrittweises Nachladen größerer Sammlungen.
-- Darstellung referenzierter Unterobjekte als eingerückte Objektkarten mit aufrufbaren Methoden.
-- Kennzeichnung gemeinsamer Objektidentitäten und zyklischer Referenzen.
-- Erhalt geöffneter Zweige bei Zustandsaktualisierungen.
-- Methoden standardmäßig als einzelne Schaltflächen; Auswahlliste optional.
-- Kennzeichnung von Abweichungen zwischen geladenem Programmstand und UML-Entwurf.
-- Bestehende Objekte bleiben nach Entwurfsänderungen verfügbar. Erneutes Ausführen startet die Objektsitzung neu.
+- Interaktive Methodenaufrufe mit Anzeige der Rückgabe.
+- Laufende Methoden- und Konstruktoraufrufe unterbrechen; bei Bedarf die Python-Sitzung beenden.
+- Listen, Tupel, Dictionaries, Sets und Frozensets aufklappen und größere Sammlungen schrittweise nachladen.
+- Referenzierte Unterobjekte untersuchen und ihre Methoden aufrufen.
+- Gemeinsame Objektidentitäten und zyklische Referenzen sichtbar machen.
+- Abweichungen zwischen geladenem Programmstand und UML-Entwurf anzeigen.

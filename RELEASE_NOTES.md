@@ -1,3 +1,47 @@
+# Thonny SE 1.3.0
+
+## Improvements
+
+- **Edit UML classes directly:** The add buttons next to the class card have been removed. Selected attributes and methods can be dragged to a new position within their compartment; a line shows the insertion position.
+- **Export the model:** UML graphic exports leave out the add rows and adjust vertical card positions. Empty attribute and method compartments remain visible. Editing does not change the saved card positions.
+- **Align classes more easily:** Optional rulers show coordinates and the edges of the selected card. Rulers and grid use the same origin. The magnetic grid snaps all four card edges and preserves the spacing within a selected group. Rulers are initially off and do not appear in exports.
+- **Choose whether to show constructors:** The new “Always show the constructor” setting also displays constructors without parameters, including in graphic exports. It is initially off.
+- **Read crossing relationships more easily:** A narrow clearance around lines, arrowheads and diamonds separates crossing relationships. It also works in transparent graphic exports.
+- **Enter structogram content more quickly:** Block dialogs show the matching block icon. Single-line fields can be confirmed with Enter. Double-clicking an empty insertion area opens a new statement; cancelling or leaving it empty creates no block. Short structograms use less width.
+- **Keep lists deliberately:** Global built-in containers no longer appear automatically on the object bench. Lists kept through “Keep result object” appear as object cards with expandable contents. List attributes remain available within their owning object.
+
+## Bug fixes
+
+- UML relationships meet class borders cleanly, including with stronger lines.
+- Relationship names, roles and multiplicities retain their associated path section or endpoint when exporting.
+- Cutting and pasting classes no longer leaves duplicate copies of their attached comments behind.
+- UML selections remain blue in monochrome view. Insertion markers also appear when reordering from the class editor.
+- Pressing Up or Down at the end of the class editor no longer rebuilds the input fields. Hovering over an add-row label highlights its text without changing its background.
+
+---
+
+# Thonny SE 1.3.0
+
+## Verbesserungen
+
+- **UML-Klassen direkt bearbeiten:** Die Schaltflächen zum Hinzufügen neben der Klasse wurden entfernt. Ausgewählte Attribute und Methoden lassen sich innerhalb ihres Bereichs verschieben; ein Strich zeigt die Einfügeposition.
+- **Das Modell exportieren:** UML-Grafikexporte lassen die Hinzufügen-Zeilen weg und passen die vertikalen Kartenpositionen an. Leere Attribut- und Methodenbereiche bleiben sichtbar. Die gespeicherten Kartenpositionen bleiben unverändert.
+- **Klassen leichter ausrichten:** Ein optionales Lineal zeigt Koordinaten und die Kanten der ausgewählten Karte. Lineal und Raster verwenden denselben Ursprung. Das magnetische Raster richtet alle vier Kartenkanten aus und erhält die Abstände innerhalb einer ausgewählten Gruppe. Das Lineal ist zunächst ausgeschaltet und erscheint nicht im Export.
+- **Konstruktoranzeige wählen:** Die neue Einstellung „Konstruktor immer anzeigen“ zeigt auch Konstruktoren ohne Parameter, einschließlich im Grafikexport. Sie ist zunächst ausgeschaltet.
+- **Kreuzende Beziehungen besser erkennen:** Eine schmale Freistellung um Linien, Pfeilspitzen und Rauten trennt sich kreuzende Beziehungen. Das funktioniert auch bei transparenten Grafikexporten.
+- **Struktogramme schneller beschriften:** Die Eingabedialoge zeigen das passende Bausteinsymbol. Einzeilige Felder lassen sich mit Enter bestätigen. Ein Doppelklick auf einen freien Einfügebereich öffnet eine neue Anweisung; Abbrechen oder leeres Bestätigen legt keinen Baustein an. Kurze Struktogramme benötigen weniger Breite.
+- **Listen gezielt übernehmen:** Globale eingebaute Container erscheinen nicht mehr automatisch in der Objektbank. Über „Ergebnisobjekt behalten“ übernommene Listen erscheinen als Objektkarten mit aufklappbarem Inhalt. Listenattribute bleiben innerhalb ihres Objekts zugänglich.
+
+## Fehlerbehebungen
+
+- UML-Beziehungen schließen auch bei kräftigen Linien sauber an Klassenrahmen an.
+- Beziehungsnamen, Rollen und Multiplizitäten bleiben beim Export ihrem Linienabschnitt oder Beziehungsende zugeordnet.
+- Beim Ausschneiden und Einfügen von Klassen bleiben keine doppelten Kopien ihrer zugehörigen Kommentare zurück.
+- Die UML-Auswahl bleibt auch in der monochromen Ansicht blau. Positionsstriche erscheinen auch beim Verschieben aus dem Klasseneditor.
+- Pfeil hoch oder runter am Ende des Klasseneditors baut die Eingabefelder nicht mehr neu auf. Beim Überfahren einer Hinzufügen-Zeile wird die Schrift hervorgehoben, ohne den Hintergrund zu ändern.
+
+---
+
 # Thonny SE 1.2.2
 
 ## Bug fixes
