@@ -15,6 +15,16 @@ import sys
 import types
 
 
+# IDs only: the object bank must not keep Python values alive after name removal.
+_explicit_containers = {}
+
+
+def keep_container(namespace, name):
+    value = namespace[name]
+    if type(value) in CONTAINERS:
+        _explicit_containers[id(namespace), name] = id(value)
+
+
 def is_user_instance(value):
     """Use the concrete class's origin, not its bases, to classify an instance."""
     cls = type(value)
@@ -183,9 +193,16 @@ def snapshot(namespace, *, representation_error="<Representation failed>", expan
             return repr(value)[:500]
         except Exception:
             return representation_error
+    for key, value_id in list(_explicit_containers.items()):
+        if key[0] == id(namespace) and (key[1] not in namespace or id(namespace[key[1]]) != value_id):
+            del _explicit_containers[key]
+    kept_ids = {value_id for (owner, name), value_id in _explicit_containers.items()
+                if owner == id(namespace)}
     roots = []
     for name,value in list(namespace.items()):
         if name in {'__builtins__', '__annotations__', '__warningregistry__'} or not name.isidentifier() or kind(value) == 'scalar':
+            continue
+        if kind(value) == 'container' and id(value) not in kept_ids:
             continue
         if id(value) not in aliases:
             aliases[id(value)] = []
@@ -275,6 +292,7 @@ def remove_object_names(namespace, names, object_id):
         raise ValueError('stale_object')
     for name in dict.fromkeys(names):
         del namespace[name]
+        _explicit_containers.pop((id(namespace), name), None)
 
 
 def container_member_ids(namespace, path, object_id, candidates):

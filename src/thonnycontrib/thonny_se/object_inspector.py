@@ -278,6 +278,13 @@ class ObjectInspectorSE(ttk.Frame):
                 return finish_reference(plain(tr('Further contents are not displayed here.'),child_left,y,right,tags=(tag,),background=background))
             if node['kind'] == 'object':
                 return finish_reference(object_card(node,child_left,y,label,right-6)+5)
+            return finish_reference(container_contents(node, tag, left, bottom, right, background))
+
+        def container_contents(node, tag, left, bottom, right, background):
+            child_left = left+22
+            y = bottom
+            if node.get('limited'):
+                return plain(tr('Further contents are not displayed here.'),child_left,y,right,tags=(tag,),background=background)
             for entry in node.get('items', []):
                 content=entry['node'];entry_label='['+entry['label']+']'
                 if content['kind']=='scalar':
@@ -296,7 +303,7 @@ class ObjectInspectorSE(ttk.Frame):
                 self._bind_action(more_tag,'<Button-1>',lambda e,n=node:self.show_more(n))
                 y=canvas.bbox(item)[3]+9
             canvas.create_line(left+12,bottom,left+12,y-3,fill=ui_color(OBJECT_EDGE),tags=(tag,))
-            return finish_reference(y+5)
+            return y+5
 
         def plain(value,left,y,right=width-15,*,tags=(),value_key=None,owner=None,background=OBJECT_FILL):
             item=canvas.create_text(left+4,y+4,text=value,font=self.normal,fill=ui_color(INK),
@@ -347,7 +354,8 @@ class ObjectInspectorSE(ttk.Frame):
                 self._bind_context(obj, tag)
                 toggle_tag = tag+'_toggle'
                 cx, cy = left+21, top+14+self.normal.metrics('linespace')/2
-                collapsed = obj['id'] in self.bank_layout.collapsed
+                collapsed = (not obj.get('expanded') if obj.get('kind') == 'container' else
+                             obj['id'] in self.bank_layout.collapsed)
                 canvas.create_rectangle(left+6,top+7,left+32,y,fill=ui_color(OBJECT_FILL),outline='',tags=(tag,toggle_tag))
                 self._expand_arrow(cx,cy,not collapsed,(tag,toggle_tag))
                 self._bind_toggle(toggle_tag,(left+6,top+7,left+32,y),lambda e,o=obj:self.toggle_card(o))
@@ -355,6 +363,9 @@ class ObjectInspectorSE(ttk.Frame):
                     return card_bottom(tag,left,top,right,y,obj,root)
             canvas.create_line(left+14, y, right-14, y, fill=ui_color(OBJECT_EDGE), tags=(tag,))
             y += 10
+            if obj.get('kind') == 'container':
+                y = container_contents(obj, tag, left+4, y, right-10, OBJECT_FILL)
+                return card_bottom(tag,left,top,right,y,obj,root)
             owners = obj.get('class_names', [obj['class_name']])
             for name, value in obj['attributes'].items():
                 nested = obj.get('references', {}).get(name)
@@ -415,11 +426,8 @@ class ObjectInspectorSE(ttk.Frame):
             return card_bottom(tag,left,top,right,y,obj,root)
         for obj in self.objects:
             card_top = top
-            if obj.get('kind') == 'container':
-                top=reference(obj,', '.join(obj['names']),left,top,root=True,background=background)+12
-            else:
-                top=object_card(obj,left,top,root=True)
-            self.card_bounds[obj['id']] = (left,card_top,right,top-(12 if obj.get('kind')=='container' else 18))
+            top=object_card(obj,left,top,root=True)
+            self.card_bounds[obj['id']] = (left,card_top,right,top-18)
         self._apply_object_selection()
         self._paint_value_changes()
         bounds = canvas.bbox('all')

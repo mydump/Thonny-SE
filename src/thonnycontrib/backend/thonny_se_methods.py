@@ -12,7 +12,7 @@ import uuid
 
 from .thonny_se_instantiation import evaluate_arguments
 from .thonny_se_argument_types import argument_context
-from .thonny_se_objects import snapshot, resolve_object, safe_signature, is_user_instance, CONTAINERS
+from .thonny_se_objects import snapshot, resolve_object, safe_signature, is_user_instance, CONTAINERS, keep_container
 
 
 def resolve_method(obj, name):
@@ -112,6 +112,7 @@ class MethodSession:
         if name in self.namespace:
             raise ValueError('name_exists')
         self.namespace[name] = self.result_value
+        keep_container(self.namespace, name)
         self.clear_result()
         return name
 
