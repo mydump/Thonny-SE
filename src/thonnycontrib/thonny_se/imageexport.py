@@ -51,6 +51,8 @@ def canvas_scene(canvas, width, height):
         data = dict(kind=kind, coords=canvas.coords(item), fill=fill, model_fill=model_fill)
         if 'cat-seam' in tags:
             data['surface_mask'] = True
+        if 'relationship-halo' in tags:
+            data['relationship_halo'] = True
         if kind == 'text':
             font = tkfont.Font(root=canvas, font=canvas.itemcget(item, 'font'))
             text = canvas.itemcget(item, 'text')
@@ -153,6 +155,10 @@ def styled_scene(scene, options):
     for original in items:
         item = dict(original)
         kind = item['kind']
+        if item.get('relationship_halo'):
+            item['fill'] = item['outline'] = _background_color(options)
+            styled.append(item)
+            continue
         background = item.get('model_fill', kind in ('rectangle', 'polygon'))
         # Preserve the interior of hollow UML diamonds and triangles.
         hollow = kind == 'polygon' and item.get('fill', '').lower() in ('white', '#ffffff')
@@ -213,6 +219,54 @@ def _text_baseline(item):
     return item['center_y']-_ink_midpoint(text, item.get('weight','normal'), item.get('slant','roman'))*item['pixels']
 
 
+def _svg_paint_layers(root, items, width, height, transparent):
+    """Flat masked paint runs keep transparent clearances without deep SVG nesting."""
+    if not transparent or not any(item.get('relationship_halo') for item in items):
+        for item in items:
+            yield item, root
+        return
+    def bounds(item):
+        c, pad = item['coords'], item.get('width', 0)/2
+        return min(c[::2])-pad, min(c[1::2])-pad, max(c[::2])+pad, max(c[1::2])+pad
+    halos = [(index, item, bounds(item)) for index,item in enumerate(items) if item.get('relationship_halo')]
+    definitions = ET.SubElement(root, 'defs')
+    identifiers = {}
+    xlink = 'http://www.w3.org/1999/xlink'
+    ET.register_namespace('xlink', xlink)
+    start = 0
+    for stop in [*(index for index,_,_ in halos), len(items)]:
+        run = items[start:stop]
+        start = stop+1
+        if not run:
+            continue
+        boxes = [bounds(item) for item in run]
+        envelope = (min(b[0] for b in boxes), min(b[1] for b in boxes),
+                    max(b[2] for b in boxes), max(b[3] for b in boxes))
+        following = [(index,item) for index,item,box in halos if index >= stop and
+                     (any(p['kind']=='text' for p in run) or
+                      envelope[0] <= box[2] and box[0] <= envelope[2] and
+                      envelope[1] <= box[3] and box[1] <= envelope[3])]
+        parent = root
+        if following:
+            mask_id = f'relationship-clearance-{stop}'
+            mask = ET.SubElement(definitions, 'mask', dict(id=mask_id, maskUnits='userSpaceOnUse',
+                x='0', y='0', width=str(width), height=str(height), style='mask-type:luminance'))
+            ET.SubElement(mask, 'rect', dict(x='0', y='0', width=str(width), height=str(height), fill='white'))
+            for index,item in following:
+                if index not in identifiers:
+                    identifier = f'relationship-clearance-path-{index}'
+                    identifiers[index] = identifier
+                    c = item['coords']
+                    ET.SubElement(definitions, 'polyline', {
+                        'id': identifier, 'points': ' '.join(f'{x},{y}' for x,y in zip(c[::2],c[1::2])),
+                        'fill': 'none', 'stroke': 'black', 'stroke-width': str(item['width']),
+                        'stroke-linecap': item.get('capstyle','butt'), 'stroke-linejoin': 'round'})
+                ET.SubElement(mask, 'use', {'{'+xlink+'}href': '#'+identifiers[index]})
+            parent = ET.SubElement(root, 'g', {'mask': f'url(#{mask_id})'})
+        for item in run:
+            yield item, parent
+
+
 def svg_content(scene, *, options=None):
     width, height, items = styled_scene(scene, options)
     ns = 'http://www.w3.org/2000/svg'
@@ -220,10 +274,11 @@ def svg_content(scene, *, options=None):
     root = ET.Element('{'+ns+'}svg', dict(width=str(width), height=str(height), viewBox=f'0 0 {width} {height}'))
     if options is None or not options.transparent_background:
         ET.SubElement(root, 'rect', dict(width='100%', height='100%', fill=_background_color(options)))
-    for item in items:
+    transparent = options is not None and options.transparent_background
+    for item, parent in _svg_paint_layers(root, items, width, height, transparent):
         kind, coords = item['kind'], item['coords']
         if kind == 'text':
-            text = ET.SubElement(root, 'text', {'fill': item['fill'], 'font-family': "Arial, Helvetica, 'DejaVu Sans', sans-serif", 'font-size': str(item['pixels']), 'font-weight': item.get('weight', 'normal')})
+            text = ET.SubElement(parent, 'text', {'fill': item['fill'], 'font-family': "Arial, Helvetica, 'DejaVu Sans', sans-serif", 'font-size': str(item['pixels']), 'font-weight': item.get('weight', 'normal')})
             if item.get('slant') == 'italic':
                 text.set('font-style', 'italic')
             for i, line in enumerate(item['lines']):
@@ -240,19 +295,21 @@ def svg_content(scene, *, options=None):
         attrs = {'fill': item['fill'] or 'none', 'stroke': item['outline'] or 'none', 'stroke-width': str(item['width'])}
         if kind == 'rectangle':
             x1, y1, x2, y2 = coords
-            ET.SubElement(root, 'rect', dict(attrs, x=str(x1), y=str(y1), width=str(x2-x1), height=str(y2-y1)))
+            ET.SubElement(parent, 'rect', dict(attrs, x=str(x1), y=str(y1), width=str(x2-x1), height=str(y2-y1)))
         elif kind == 'oval':
             x1, y1, x2, y2 = coords
-            ET.SubElement(root, 'ellipse', dict(attrs, cx=str((x1+x2)/2), cy=str((y1+y2)/2),
+            ET.SubElement(parent, 'ellipse', dict(attrs, cx=str((x1+x2)/2), cy=str((y1+y2)/2),
                                               rx=str((x2-x1)/2), ry=str((y2-y1)/2)))
         elif kind in ('polygon', 'line'):
             attrs['points'] = ' '.join(f'{x},{y}' for x, y in zip(coords[::2], coords[1::2]))
             if kind == 'line':
                 attrs['fill'] = 'none'
                 attrs['stroke-linecap'] = {'projecting':'square'}.get(item.get('capstyle','butt'),item.get('capstyle','butt'))
+                if item.get('relationship_halo'):
+                    attrs['stroke-linejoin'] = 'round'
                 if item.get('dash'):
                     attrs['stroke-dasharray'] = ' '.join(map(str, item['dash']))
-            ET.SubElement(root, 'polygon' if kind == 'polygon' else 'polyline', attrs)
+            ET.SubElement(parent, 'polygon' if kind == 'polygon' else 'polyline', attrs)
     return ET.tostring(root, encoding='utf-8', xml_declaration=True)
 
 
@@ -313,7 +370,9 @@ def raster_content(scene, width, height, format="PNG", *, options=None):
                 if item['outline']:
                     draw.line(coords+[coords[0]], fill=item['outline'], width=stroke)
             elif kind == 'line':
-                if item.get('dash'):
+                if item.get('relationship_halo'):
+                    draw.line(coords, fill=(0,0,0,0) if transparent else item['fill'], width=stroke, joint='curve')
+                elif item.get('dash'):
                     on, off = (max(1, round(value*scale)) for value in item['dash'])
                     phase = 0.0
                     for (x1, y1), (x2, y2) in zip(coords, coords[1:]):

@@ -67,6 +67,7 @@ class StructogramEditor(GraphicalDocument):
             self._bind_history(widget)
         self.diagram = StructogramCanvas(main, self.select_region, self.edit_block)
         self.diagram.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        self.diagram.on_insert = self.add_statement_at
         self.monochrome = tk.BooleanVar(self, value=False)
         style = ttk.Style(self)
         background = style.lookup("TFrame", "background") or "#ececec"
@@ -98,6 +99,18 @@ class StructogramEditor(GraphicalDocument):
             self._bind_history(widget)
         self.interaction = DiagramInteraction(self)
         self._refresh()
+
+    def add_statement_at(self, selection):
+        self.interaction.cancel()
+        dialog=BlockTextDialog(self,dict(kind='statement',text=''))
+        if dialog.result is None or not dialog.result.strip():return
+        before=self._snapshot()
+        try:
+            self.selection=insert_copies(self.document,selection,[dict(kind='statement',text=dialog.result)])
+        except ValueError as exc:
+            messagebox.showerror(tr('Insert block'),str(exc),parent=self);return
+        self._record(before)
+        self.diagram.reveal_selection()
 
     def _set_monochrome(self):
         self.diagram.monochrome = self.monochrome.get()

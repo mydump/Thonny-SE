@@ -99,6 +99,7 @@ class UmlCanvas(ttk.Frame):
         self.save_regions = {}
         self.add_regions = {}
         self._add_hover = None
+        self._add_hint_items = {}
         self._add_tip_job = None
         self._last_add_event = None
         self.input = None
@@ -189,7 +190,10 @@ class UmlCanvas(ttk.Frame):
                 ink = self.canvas.itemcget(item, 'fill' if kind == 'line' else 'outline')
                 if ink:
                     selected = ('class_selection' in tags or ink == self._color(SELECT))
-                    self.canvas.itemconfigure(item, width=stroke+2 if selected else stroke)
+                    width = stroke+2 if selected else stroke
+                    if 'relationship-halo' in tags:
+                        width = stroke + (2 if 'selected-relationship' in tags else 0) + 2*max(1, round(stroke/2))
+                    self.canvas.itemconfigure(item, width=width)
             coordinates = self.canvas.coords(item)
             if coordinates:
                 self.canvas.coords(item, *(round(v) for v in coordinates))
@@ -470,6 +474,7 @@ class UmlCanvas(ttk.Frame):
         self._clear_add_hover()
         clear_shapes(canvas, "add-control")
         canvas.delete("drawing")
+        self._add_hint_items = {}
         canvas.delete("member-drop-preview")
         canvas.delete("member-selection")
         self._name_items = []
@@ -538,11 +543,12 @@ class UmlCanvas(ttk.Frame):
                     self.fields[cid, section, None] = (x+self._space(8), cursor+2,
                                                        x+width-self._space(8), cursor+self.row_height-2)
                     hint_background = DARK_MONOCHROME_SURFACE if self._dark_monochrome else canvas.itemcget(section_item, 'fill')
-                    canvas.create_text(x+width/2, cursor+self.row_height/2,
+                    hint = canvas.create_text(x+width/2, cursor+self.row_height/2,
                                        anchor="center", text=ADD_LABELS[section],
                                        font=self._empty_member_hint_font(),
                                        fill=self._empty_member_hint_color(hint_background),
                                        tags=(*tags, 'add-member-hint'))
+                    self._add_hint_items[cid, section, None] = (hint, canvas.itemcget(hint, 'fill'))
                     cursor += self.row_height
             # Paint the contour last, over full-bleed section fills, including at zoom.
             canvas.create_rectangle(x,y,x+width,y+height,fill='',outline=self._color(EDGE),width=1,
@@ -625,6 +631,9 @@ class UmlCanvas(ttk.Frame):
     def _clear_add_hover(self, event=None):
         self._last_add_event = None
         self._cancel_add_tip()
+        hint = self._add_hint_items.get(self._add_hover)
+        if hint is not None:
+            self.canvas.itemconfigure(hint[0], fill=hint[1])
         self._add_hover = None
         self.canvas.configure(cursor='')
         self.save_tip.hide()
@@ -660,7 +669,7 @@ class UmlCanvas(ttk.Frame):
         selection = self._color(SELECT)
         for item in canvas.find_withtag("drawing"):
             tags = canvas.gettags(item)
-            if {"class_selection", "member-selection", "selected-member-icon", "source-save", "add-control", "add-member-hint"}.intersection(tags):
+            if {"class_selection", "member-selection", "selected-member-icon", "source-save", "add-control", "add-member-hint", "relationship-halo"}.intersection(tags):
                 continue
             kind = canvas.type(item)
             if 'cat-head' in tags:
@@ -695,7 +704,7 @@ class UmlCanvas(ttk.Frame):
         canvas = self.canvas
         colors = {}
         for item in canvas.find_withtag("drawing"):
-            if "focus-card" in canvas.gettags(item):
+            if {"focus-card", "relationship-halo"}.intersection(canvas.gettags(item)):
                 continue
             kind = canvas.type(item)
             options = ("fill", "outline") if kind in ("rectangle", "polygon") else ("fill",) if kind in ("text", "line") else ()
@@ -819,7 +828,7 @@ class UmlCanvas(ttk.Frame):
             canvas.move(item, position[0]-center[0], position[1]-center[1])
             occupied.append(box)
         if self.editor.document["relationships"]:
-            canvas.tag_lower("relationship-line", "class-card")
+            canvas.tag_lower("relationship-paint", "class-card")
 
     def _relationship_card_bounds(self, bounds):
         # Cards store the centreline of their outline. Attach to its painted
@@ -835,6 +844,13 @@ class UmlCanvas(ttk.Frame):
         text_color = self._color(SELECT) if selected else self._color(INK)
         thickness = 3 if selected else 1.5
         tags = ("drawing", "relationship:" + relation["id"])
+        # Interleave each clearance with its own path so later relationships
+        # visibly cross earlier ones. Keep both behind the class cards.
+        halo_tags = (*tags, "relationship-line", "relationship-halo")
+        if selected:
+            halo_tags = (*halo_tags, "selected-relationship")
+        canvas.create_line(*(coordinate for point in points for coordinate in point),
+                           fill=canvas.cget('background'), width=thickness+2, joinstyle='round', tags=halo_tags)
         canvas.create_line(*(coordinate for point in points for coordinate in point),
                            fill=color, width=thickness, joinstyle="round",
                            dash=(7, 5) if relation["kind"] == "realization" else (),
@@ -847,6 +863,14 @@ class UmlCanvas(ttk.Frame):
             self._relationship_label_bindings[item] = anchor
         if relation["label"]:
             add_label(relation["label"], name_label_anchor(points, span, clearance=6+stroke/2))
+        def outline_symbol(shape, *, closed=False):
+            coordinates = (*shape, *shape[:2]) if closed else shape
+            symbol_halo_tags = (*tags, "relationship-halo", "relationship-symbol-halo")
+            if selected:
+                symbol_halo_tags = (*symbol_halo_tags, "selected-relationship")
+            canvas.create_line(*coordinates, fill=canvas.cget('background'),
+                               width=thickness+2, joinstyle='round', tags=symbol_halo_tags)
+
         kind = relation["kind"]
         symbol_end = "end" if kind in ("inheritance", "realization") else "start" if kind != "association" else None
         for key, first, next_point in (("start", points[0], points[1]), ("end", points[-1], points[-2])):
@@ -863,6 +887,7 @@ class UmlCanvas(ttk.Frame):
             if key == symbol_end:
                 shape = endpoint_symbol(kind, first, next_point, scale=context_for(self).state.ui_scale)
                 if shape:
+                    outline_symbol(shape, closed=True)
                     hollow_fill = canvas.cget("background") if self._colors and not self.monochrome else "white"
                     symbol_tags = ("relationship-filled",) if kind == "composition" else ()
                     if self._dark_monochrome and kind != "composition":
@@ -874,6 +899,7 @@ class UmlCanvas(ttk.Frame):
             if navigable:
                 shape = association_arrow(first, next_point, scale=context_for(self).state.ui_scale)
                 if shape:
+                    outline_symbol(shape)
                     canvas.create_line(*shape, fill=color, width=thickness, tags=(*tags, "relationship-geometry"))
             for suffix, side in (("multiplicity", 1), ("role", -1)):
                 text = relation[key + "_" + suffix]
@@ -884,6 +910,16 @@ class UmlCanvas(ttk.Frame):
                         head=self.typography.units(18) if has_head else 0,
                         clearance=6+stroke/2+(9*context_for(self).state.ui_scale if has_head else 0))
                     add_label(text, anchor, key+"_"+suffix)
+
+        # A relationship is one paint layer: all clearance first, then all
+        # visible ink. Symbol clearance must never erase its own shaft.
+        paint = [item for item in canvas.find_withtag(tags[1])
+                 if {"relationship-line", "relationship-geometry", "relationship-halo"}.intersection(canvas.gettags(item))]
+        halos = [item for item in paint if "relationship-halo" in canvas.gettags(item)]
+        ink = [item for item in paint if "relationship-halo" not in canvas.gettags(item)]
+        for item in (*halos, *ink):
+            canvas.addtag_withtag("relationship-paint", item)
+            canvas.tag_raise(item)
 
     def _relationship_at(self, event):
         x, y = self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
@@ -1445,9 +1481,15 @@ class UmlCanvas(ttk.Frame):
         current = self.editing
         if current is None:
             return "break"
+        member = self.member_editor
+        if self._adjacent_row(direction) is None:
+            can_create = (direction > 0 and not self.delete_mode
+                          and current[1] in ('attributes', 'methods') and current[2] is None
+                          and member is not None and member.can_create_member())
+            if not can_create:
+                return "break"
         before = self._edit_order(current[0])
         previous_index = before.index(current)
-        member = self.member_editor
         return_to_add = (member is not None and member.dirty and
                          (current[2] is None or member.return_to_add_row))
         deleting = self.delete_mode
@@ -1514,6 +1556,9 @@ class UmlCanvas(ttk.Frame):
             if add != self._add_hover:
                 self._clear_add_hover()
                 self._add_hover = add
+                hint = self._add_hint_items.get(add)
+                if hint is not None:
+                    self.canvas.itemconfigure(hint[0], fill=self._color(SELECT))
             self._last_add_event = event
             if self._add_tip_job is None and self.save_tip.key != ('add', add):
                 self._add_tip_job = self.after(500, self._show_add_tip, add, event.x_root, event.y_root)

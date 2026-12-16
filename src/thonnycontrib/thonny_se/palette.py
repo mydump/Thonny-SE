@@ -12,7 +12,7 @@ from tkinter import ttk
 
 from .canvas import HEADER
 from .diagram_preferences import uses_dark_diagrams
-from .model import IF_KINDS
+from .block_icons import draw_block_symbol
 from .ui_style import DARK_DIAGRAM_COLORS, EDGE, INK, SELECT, draw_chevron
 
 SIMPLE = (("statement", 'Statement'), ("if", 'Selection'), ("while", 'Loop'))
@@ -79,21 +79,7 @@ class PaletteButton(tk.Canvas):
         self.command = command
         self.label = label
         self.kind = kind
-        self.symbol = self.create_rectangle(10, 17, 50, 45, fill=HEADER[kind], outline=INK)
-        if kind == "statement":
-            self.create_line(18, 27, 42, 27, fill=INK)
-            self.create_line(18, 34, 36, 34, fill=INK)
-        elif kind == "call":
-            self.create_line(15, 17, 15, 45, fill=INK)
-            self.create_line(45, 17, 45, 45, fill=INK)
-        elif kind in IF_KINDS or kind == "switch":
-            self.create_line(10, 17, 30, 33, 50, 17, fill=INK)
-            self.create_line(30, 33, 30, 45, fill=INK)
-            if kind == "switch":
-                self.create_line(20, 25, 20, 45, fill=INK)
-        else:
-            self.create_line(19, 27, 50, 27, fill=INK)
-            self.create_line(19, 27, 19, 45, fill=INK)
+        self.symbol = draw_block_symbol(self,kind,(10,17,50,45),fill=HEADER[kind],ink=INK)
         self.label_item = self.create_text(62, 32, text=label, width=120, anchor="w", fill=INK)
         self.addtag_all("content")
         self._content_offset = 0

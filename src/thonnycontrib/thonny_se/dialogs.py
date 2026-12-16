@@ -10,7 +10,9 @@ from tkinter import font as tkfont, messagebox, simpledialog, ttk
 
 from .model import LOOP_FIELDS
 from .export_preferences import ExportOptions, load_options, save_options
-from .ui_style import FIELD_BORDER, SELECT
+from .ui_style import ui_color, INK, NSD_SECTION_FILLS
+from .display_context import context_for
+from .block_icons import draw_block_symbol
 from .diagram_preferences import relationship_count_label
 
 
@@ -34,6 +36,22 @@ class EditDialog(simpledialog.Dialog):
         master.configure(background=background)
         content = ttk.Frame(master, padding=(16, 12), style="SE.TFrame")
         content.pack(fill="both", expand=True)
+        node=getattr(self,'node',None) or getattr(self,'working',None)
+        if isinstance(node,dict) and node.get('kind') in NSD_SECTION_FILLS:
+            kind=node['kind']
+            self.block_icon=tk.Canvas(content,highlightthickness=0,background=background)
+            self.block_icon.pack(side='left',anchor='n',padx=(0,12),pady=2)
+            def paint(state):
+                scale=state.ui_scale
+                self.block_icon.configure(width=round(56*scale),height=round(44*scale))
+                self.block_icon.delete('all')
+                draw_block_symbol(self.block_icon,kind,tuple(v*scale for v in (6,8,46,36)),
+                                  fill=ui_color(NSD_SECTION_FILLS[kind]),ink=ui_color(INK),width=scale)
+            context=context_for(self.block_icon)
+            context.subscribe(self.block_icon,paint);paint(context.state)
+            form=ttk.Frame(content,style='SE.TFrame')
+            form.pack(side='left',fill='both',expand=True)
+            return self.build_body(form)
         return self.build_body(content)
 
     def _action_button(self, parent, column, text, command, *, gap=0):
@@ -65,26 +83,20 @@ class BlockTextDialog(EditDialog):
 
     def build_body(self, master):
         ttk.Label(master, style="SE.TLabel", text=tr('Function call:') if self.node["kind"] == "call" else tr('Statement:') if self.node["kind"] == "statement" else tr('Condition:')).pack(anchor="w")
-        self.text = tk.Text(master, width=52, height=4, wrap="word", undo=True,
-                            font="TkDefaultFont", relief="flat", borderwidth=0,
-                            highlightthickness=1, highlightbackground=FIELD_BORDER,
-                            highlightcolor=SELECT, padx=8, pady=8)
-        self.text.pack(fill="both", expand=True, pady=6)
-        self.text.insert("1.0", self.node["text"])
-        self.text.tag_add("sel", "1.0", "end-1c")
-        # Mehrzeilige Texte: Eingabetaste erzeugt eine neue Zeile.
-        self.text.bind("<Return>", lambda event: self.text.insert("insert", "\n") or "break")
-        self.text.bind("<KP_Enter>", lambda event: self.text.insert("insert", "\n") or "break")
-        return self.text
+        self.value=tk.StringVar(master,value=self.node['text'])
+        self.entry=ttk.Entry(master,style='SE.TEntry',textvariable=self.value,width=52)
+        self.entry.pack(fill='x',pady=6)
+        self.entry.selection_range(0,'end')
+        return self.entry
 
     def validate(self):
-        if len(self.text.get("1.0", "end-1c")) > 10000:
+        if len(self.value.get()) > 10000:
             messagebox.showerror(tr('Edit block'), tr('Please enter at most 10000 characters.'), parent=self)
             return False
         return True
 
     def apply(self):
-        self.result = self.text.get("1.0", "end-1c")
+        self.result = self.value.get()
 
 
 class LoopFieldsDialog(EditDialog):
@@ -157,7 +169,7 @@ class IfDialog(BlockTextDialog):
         return True
 
     def apply(self):
-        self.result = {"text": self.text.get("1.0", "end-1c"), "with_else": self.with_else.get()}
+        self.result = {"text": self.value.get(), "with_else": self.with_else.get()}
 
 
 class CaseDialog(EditDialog):

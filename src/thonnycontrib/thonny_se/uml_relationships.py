@@ -95,13 +95,7 @@ def association_points(start, end, lane=0):
     if left < right and (start[3] <= end[1] or end[3] <= start[1]):
         x = min(right-1, max(left+1, (left+right)/2 + lane*16))
         return ((x, start[3]), (x, end[1])) if ay < by else ((x, start[1]), (x, end[3]))
-    if lane:
-        dx, dy = bx-ax, by-ay
-        length = math.hypot(dx, dy)
-        first = card_edge_toward(start, (bx, by))
-        last = card_edge_toward(end, (ax, ay))
-        mx, my = (first[0]+last[0])/2-dy/length*lane*32, (first[1]+last[1])/2+dx/length*lane*32
-        return card_edge_toward(start, (mx, my)), (mx, my), card_edge_toward(end, (mx, my))
+    # Diagonal connections stay direct; only an explicit bend may curve them.
     return card_edge_toward(start, (bx, by)), card_edge_toward(end, (ax, ay))
 
 

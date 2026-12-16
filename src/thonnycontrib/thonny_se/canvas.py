@@ -40,6 +40,7 @@ class StructogramCanvas(ttk.Frame):
         self.document = None
         self.selection = Selection()
         self.on_select, self.on_edit = on_select, on_edit
+        self.on_insert = None
         self.regions = []
         self.insertion_regions = {}
         self.monochrome = False
@@ -48,7 +49,7 @@ class StructogramCanvas(ttk.Frame):
         self.render_width = None
         self.zoom = 1.0
         self.diagram_scale = 1.0
-        self.content_width = 480
+        self.content_width = 120
         self._scale_job = None
         self.cat_seed = getrandbits(64)
         self.typography = Typography(self)
@@ -169,10 +170,16 @@ class StructogramCanvas(ttk.Frame):
             self.on_select(selection)
 
     def _double_click(self, event):
-        self._click(event)
-        if self.selection.index is not None:
+        selection = self.region_at(self.canvas.canvasx(event.x),self.canvas.canvasy(event.y))
+        if selection is None:
+            selection = Selection()
+        if self.on_select(selection) is False:
+            return 'break'
+        if selection.index is not None:
             self.on_edit()
-        return "break"
+        elif self.on_insert is not None:
+            self.on_insert(selection)
+        return 'break'
 
     def reveal_selection(self):
         selection = Selection(self.selection.path, self.selection.index, self.selection.at_start)
@@ -269,7 +276,7 @@ class StructogramCanvas(ttk.Frame):
         key = id(body)
         if key in self._width_cache:
             return self._width_cache[key]
-        width = 160
+        width = 120
         for node in body:
             label = self._label(node)
             if label not in self._label_widths:
@@ -384,7 +391,7 @@ class StructogramCanvas(ttk.Frame):
         if self.document is None:
             return
         body = self.document["body"]
-        width = max(480, self.render_width or 0, self._min_width(body))
+        width = max(self.render_width or 0, self._min_width(body))
         self.content_width = width
         height = self._body_height(body, width)
         # Hinting can widen a rounded native font even when its line height
